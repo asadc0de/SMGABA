@@ -137,9 +137,21 @@ export const Route = createFileRoute("/$slug")({
         links.push({ rel: "canonical", href: canonicalUrl });
       }
 
+      const scripts: Array<{ children?: string }> = [];
+
+      // PPC Campaign Tracking code for /outsourced-bookkeeping-services landing page
+      const currentSlug = (page.slug || "").replace(/^\/+|\/+$/g, "").toLowerCase();
+      if (currentSlug === "outsourced-bookkeeping-services") {
+        scripts.push({
+          children:
+            "(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-W62T9L8N');",
+        });
+      }
+
       return {
         meta,
         links,
+        scripts,
       };
     }
 
@@ -234,11 +246,25 @@ function DynamicSlugPage() {
       };
     }
 
+    const isOutsourcedBookkeeping =
+      (cmsPage.slug || "").replace(/^\/+|\/+$/g, "").toLowerCase() ===
+      "outsourced-bookkeeping-services";
+
     return (
       <div className="min-h-screen bg-background flex flex-col justify-between">
         <Header settings={settings} />
         <main className={`flex-1 overflow-x-clip ${hasHero ? "pb-16" : "pt-28 sm:pt-36 pb-16"}`}>
           <Suspense fallback={<div className="min-h-[40vh]" />}>
+            {isOutsourcedBookkeeping && (
+              <noscript>
+                <iframe
+                  src="https://www.googletagmanager.com/ns.html?id=GTM-W62T9L8N"
+                  height="0"
+                  width="0"
+                  style={{ display: "none", visibility: "hidden" }}
+                />
+              </noscript>
+            )}
             <CmsPageViewer data={preparedData} />
           </Suspense>
         </main>
