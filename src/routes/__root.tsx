@@ -173,16 +173,62 @@ if(typeof navigator !== 'undefined' && navigator.webdriver){
         </noscript>
         {/* End Google Tag Manager (noscript) */}
         {children}
-        {/* LeadConnector A2P SMS Registration & Chat Widget */}
-        <script
-          src="https://widgets.leadconnectorhq.com/loader.js"
-          data-resources-url="https://widgets.leadconnectorhq.com/chat-widget/loader.js"
-          data-widget-id="6b0d9dcbbc4ee5bde1fdf161"
-        />
         <Scripts />
       </body>
     </html>
   );
+}
+
+function isLandingPagePath(pathname: string): boolean {
+  const normalized = pathname.replace(/\/+$/, "").toLowerCase();
+  return normalized === "/outsourced-bookkeeping-services";
+}
+
+function LeadConnectorWidget() {
+  const location = useLocation();
+
+  useEffect(() => {
+    if (typeof navigator !== "undefined" && navigator.webdriver) {
+      return;
+    }
+
+    const onLandingPage = isLandingPagePath(location.pathname);
+
+    const toggleWidgetVisibility = (visible: boolean) => {
+      const selectors = ['chat-widget', 'iframe[src*="leadconnectorhq"]'];
+      selectors.forEach((selector) => {
+        document.querySelectorAll(selector).forEach((el) => {
+          (el as HTMLElement).style.display = visible ? "" : "none";
+        });
+      });
+    };
+
+    if (!onLandingPage) {
+      toggleWidgetVisibility(false);
+      return;
+    }
+
+    toggleWidgetVisibility(true);
+
+    if (
+      document.getElementById("leadconnector-chat-widget") ||
+      document.querySelector('script[src*="widgets.leadconnectorhq.com/loader.js"]')
+    ) {
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.id = "leadconnector-chat-widget";
+    script.src = "https://widgets.leadconnectorhq.com/loader.js";
+    script.setAttribute(
+      "data-resources-url",
+      "https://widgets.leadconnectorhq.com/chat-widget/loader.js",
+    );
+    script.setAttribute("data-widget-id", "6b0d9dcbbc4ee5bde1fdf161");
+    document.body.appendChild(script);
+  }, [location.pathname]);
+
+  return null;
 }
 
 function ChatbaseWidget() {
@@ -194,25 +240,33 @@ function ChatbaseWidget() {
       return;
     }
 
-    // 2. Do not load on internal /tools, /cms visual editor, or /blogs-editor pages
+    const toggleChatbaseVisibility = (visible: boolean) => {
+      const selectors = [
+        'iframe[src*="chatbase.co"]',
+        "#chatbase-bubble-button",
+        "#chatbase-bubble-window",
+      ];
+      selectors.forEach((selector) => {
+        document.querySelectorAll(selector).forEach((el) => {
+          (el as HTMLElement).style.display = visible ? "" : "none";
+        });
+      });
+    };
+
+    // 2. Do not load on internal /tools, /cms, /blogs-editor pages or on the GHL landing page
     if (
       location.pathname.startsWith("/tools") ||
       location.pathname.startsWith("/cms") ||
-      location.pathname.startsWith("/blogs-editor")
+      location.pathname.startsWith("/blogs-editor") ||
+      isLandingPagePath(location.pathname)
     ) {
-      const existingIframe = document.querySelector('iframe[src*="chatbase.co"]');
-      if (existingIframe) {
-        (existingIframe as HTMLElement).style.display = "none";
-      }
+      toggleChatbaseVisibility(false);
       return;
     }
 
     // Guard: don't inject twice
     if (document.getElementById("w2wTSCgQzP7JI9lkHfkm7")) {
-      const existingIframe = document.querySelector('iframe[src*="chatbase.co"]');
-      if (existingIframe) {
-        (existingIframe as HTMLElement).style.display = "";
-      }
+      toggleChatbaseVisibility(true);
       return;
     }
     if ((window as any).__chatbaseInjected) return;
@@ -287,6 +341,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <LeadConnectorWidget />
       <ChatbaseWidget />
       <Toaster position="top-right" richColors closeButton />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}

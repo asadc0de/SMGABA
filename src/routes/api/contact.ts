@@ -19,15 +19,34 @@ function getAllowedOrigins(): Set<string> {
   return new Set(configuredOrigins?.length ? configuredOrigins : defaultAllowedOrigins);
 }
 
-function isAllowedOrigin(origin: string | null): boolean {
-  return !origin || getAllowedOrigins().has(origin);
+function isAllowedOrigin(origin: string | null, request?: Request): boolean {
+  if (!origin) return true;
+  if (getAllowedOrigins().has(origin)) return true;
+
+  try {
+    const url = new URL(origin);
+    // Allow any local dev/preview port
+    if (url.hostname === "localhost" || url.hostname === "127.0.0.1") {
+      return true;
+    }
+    // Allow same-origin requests (e.g. preview deployments)
+    const requestHost =
+      request?.headers.get("x-forwarded-host") || request?.headers.get("host");
+    if (requestHost && url.host === requestHost) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+
+  return false;
 }
 
 function getCorsHeaders(request: Request): Headers {
   const headers = new Headers();
   const origin = request.headers.get("origin");
 
-  if (origin && isAllowedOrigin(origin)) {
+  if (origin && isAllowedOrigin(origin, request)) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Vary", "Origin");
     headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -56,7 +75,7 @@ export const Route = createFileRoute("/api/contact")({
         return new Response(null, { status: 204, headers });
       },
       POST: async ({ request }) => {
-        if (!isAllowedOrigin(request.headers.get("origin"))) {
+        if (!isAllowedOrigin(request.headers.get("origin"), request)) {
           return jsonWithCors(
             request,
             { success: false, error: "Origin is not allowed." },
