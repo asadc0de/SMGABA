@@ -39,6 +39,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TestimonialsRouteImport } from './routes/testimonials'
 import { Route as ApiChatbaseLeadRouteImport } from './routes/api/chatbase-lead'
 import { Route as ApiContactRouteImport } from './routes/api/contact'
+import { Route as ApiLeadRouteImport } from './routes/api/lead'
 import { Route as ApiTestEmailRouteImport } from './routes/api/test-email'
 import { Route as BlogIndexRouteImport } from './routes/blog/index'
 import { Route as BlogSlugRouteImport } from './routes/blog/$slug'
@@ -228,6 +229,11 @@ const ApiChatbaseLeadRoute = ApiChatbaseLeadRouteImport.update({
 const ApiContactRoute = ApiContactRouteImport.update({
   id: '/api/contact',
   path: '/api/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiLeadRoute = ApiLeadRouteImport.update({
+  id: '/api/lead',
+  path: '/api/lead',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTestEmailRoute = ApiTestEmailRouteImport.update({
@@ -467,6 +473,7 @@ export interface FileRoutesByFullPath {
   '/testimonials': typeof TestimonialsRoute
   '/api/chatbase-lead': typeof ApiChatbaseLeadRoute
   '/api/contact': typeof ApiContactRoute
+  '/api/lead': typeof ApiLeadRoute
   '/api/test-email': typeof ApiTestEmailRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/cms/new': typeof CmsNewRoute
@@ -539,6 +546,7 @@ export interface FileRoutesByTo {
   '/testimonials': typeof TestimonialsRoute
   '/api/chatbase-lead': typeof ApiChatbaseLeadRoute
   '/api/contact': typeof ApiContactRoute
+  '/api/lead': typeof ApiLeadRoute
   '/api/test-email': typeof ApiTestEmailRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/cms/new': typeof CmsNewRoute
@@ -612,6 +620,7 @@ export interface FileRoutesById {
   '/testimonials': typeof TestimonialsRoute
   '/api/chatbase-lead': typeof ApiChatbaseLeadRoute
   '/api/contact': typeof ApiContactRoute
+  '/api/lead': typeof ApiLeadRoute
   '/api/test-email': typeof ApiTestEmailRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/cms/new': typeof CmsNewRoute
@@ -686,6 +695,7 @@ export interface FileRouteTypes {
     | '/testimonials'
     | '/api/chatbase-lead'
     | '/api/contact'
+    | '/api/lead'
     | '/api/test-email'
     | '/blog/$slug'
     | '/cms/new'
@@ -758,6 +768,7 @@ export interface FileRouteTypes {
     | '/testimonials'
     | '/api/chatbase-lead'
     | '/api/contact'
+    | '/api/lead'
     | '/api/test-email'
     | '/blog/$slug'
     | '/cms/new'
@@ -830,6 +841,7 @@ export interface FileRouteTypes {
     | '/testimonials'
     | '/api/chatbase-lead'
     | '/api/contact'
+    | '/api/lead'
     | '/api/test-email'
     | '/blog/$slug'
     | '/cms/new'
@@ -903,6 +915,7 @@ export interface RootRouteChildren {
   TestimonialsRoute: typeof TestimonialsRoute
   ApiChatbaseLeadRoute: typeof ApiChatbaseLeadRoute
   ApiContactRoute: typeof ApiContactRoute
+  ApiLeadRoute: typeof ApiLeadRoute
   ApiTestEmailRoute: typeof ApiTestEmailRoute
   BlogSlugRoute: typeof BlogSlugRoute
   CmsNewRoute: typeof CmsNewRoute
@@ -1155,6 +1168,13 @@ declare module '@tanstack/react-router' {
       path: '/api/contact'
       fullPath: '/api/contact'
       preLoaderRoute: typeof ApiContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/lead': {
+      id: '/api/lead'
+      path: '/api/lead'
+      fullPath: '/api/lead'
+      preLoaderRoute: typeof ApiLeadRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/test-email': {
@@ -1471,6 +1491,7 @@ const rootRouteChildren: RootRouteChildren = {
   TestimonialsRoute: TestimonialsRoute,
   ApiChatbaseLeadRoute: ApiChatbaseLeadRoute,
   ApiContactRoute: ApiContactRoute,
+  ApiLeadRoute: ApiLeadRoute,
   ApiTestEmailRoute: ApiTestEmailRoute,
   BlogSlugRoute: BlogSlugRoute,
   CmsNewRoute: CmsNewRoute,

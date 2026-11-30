@@ -173,6 +173,12 @@ if(typeof navigator !== 'undefined' && navigator.webdriver){
         </noscript>
         {/* End Google Tag Manager (noscript) */}
         {children}
+        {/* LeadConnector A2P SMS Registration & Chat Widget */}
+        <script
+          src="https://widgets.leadconnectorhq.com/loader.js"
+          data-resources-url="https://widgets.leadconnectorhq.com/chat-widget/loader.js"
+          data-widget-id="6b0d9dcbbc4ee5bde1fdf161"
+        />
         <Scripts />
       </body>
     </html>

@@ -270,6 +270,43 @@ export async function processContactSubmission(
     console.error("[Email Notification Error] Exception sending email:", emailErr);
   }
 
+  // Step C: Send to GoHighLevel (GHL) Webhook if configured and relevant
+  const ghlWebhookUrl = getEnvVar("GHL_WEBHOOK_URL") || process.env.GHL_WEBHOOK_URL;
+  if (ghlWebhookUrl && ghlWebhookUrl.trim()) {
+    const isLandingPageLead =
+      source.toLowerCase().includes("outsourced-bookkeeping") ||
+      source.toLowerCase().includes("landing-page") ||
+      source.toLowerCase().includes("bookkeeping") ||
+      formType.toLowerCase().includes("ppc") ||
+      formType.toLowerCase().includes("landing");
+
+    if (isLandingPageLead) {
+      try {
+        const nameParts = trimmedName.split(/\s+/);
+        const firstName = nameParts[0] || "";
+        const lastName = nameParts.slice(1).join(" ") || "";
+
+        await fetch(ghlWebhookUrl.trim(), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            first_name: firstName,
+            last_name: lastName,
+            email: trimmedEmail,
+            phone: trimmedPhone || "",
+            company: payload.companyName || "",
+            message: trimmedMessage || "",
+            source: "Landing Page – Bookkeeping",
+            page_url: "https://www.smgaba.com/outsourced-bookkeeping-services",
+          }),
+        });
+        console.log(`[GHL Success] Lead forwarded to GoHighLevel for ${trimmedEmail}`);
+      } catch (ghlErr) {
+        console.error("[GHL Error] Failed to send lead to GoHighLevel:", ghlErr);
+      }
+    }
+  }
+
   // Check if at least one service succeeded or was configured
   const hasResendKey = Boolean(
     getEnvVar("RESEND_API_KEY") || process.env.RESEND_API_KEY,
