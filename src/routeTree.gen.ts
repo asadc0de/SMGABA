@@ -59,6 +59,7 @@ import { Route as SolutionsWealthManagementRouteImport } from './routes/solution
 import { Route as ToolsIndexRouteImport } from './routes/tools/index'
 import { Route as ToolsEventsRouteImport } from './routes/tools/events'
 import { Route as ToolsLinksRouteImport } from './routes/tools/links'
+import { Route as ToolsNewsletterRouteImport } from './routes/tools/newsletter'
 import { Route as ToolsOfficesRouteImport } from './routes/tools/offices'
 import { Route as ToolsOnboardingRouteImport } from './routes/tools/onboarding'
 import { Route as ToolsPagesRouteImport } from './routes/tools/pages'
@@ -72,6 +73,8 @@ import { Route as CmsIdEditRouteImport } from './routes/cms/$id/edit'
 import { Route as CmsIdPreviewRouteImport } from './routes/cms/$id/preview'
 import { Route as InternalPagesIndexRouteImport } from './routes/internal/pages/index'
 import { Route as InternalPagesNewRouteImport } from './routes/internal/pages/new'
+import { Route as ResourcesNewsletterIndexRouteImport } from './routes/resources/newsletter/index'
+import { Route as ResourcesNewsletterSlugRouteImport } from './routes/resources/newsletter/$slug'
 import { Route as ApiPublicBlogsIndexRouteImport } from './routes/api/public/blogs/index'
 import { Route as ApiPublicBlogsSlugRouteImport } from './routes/api/public/blogs/$slug'
 import { Route as ApiPublicOnboardingOfficeRouteImport } from './routes/api/public/onboarding/$office'
@@ -333,6 +336,11 @@ const ToolsLinksRoute = ToolsLinksRouteImport.update({
   path: '/tools/links',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ToolsNewsletterRoute = ToolsNewsletterRouteImport.update({
+  id: '/tools/newsletter',
+  path: '/tools/newsletter',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ToolsOfficesRoute = ToolsOfficesRouteImport.update({
   id: '/tools/offices',
   path: '/tools/offices',
@@ -396,6 +404,17 @@ const InternalPagesIndexRoute = InternalPagesIndexRouteImport.update({
 const InternalPagesNewRoute = InternalPagesNewRouteImport.update({
   id: '/internal/pages/new',
   path: '/internal/pages/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResourcesNewsletterIndexRoute =
+  ResourcesNewsletterIndexRouteImport.update({
+    id: '/resources/newsletter/',
+    path: '/resources/newsletter/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ResourcesNewsletterSlugRoute = ResourcesNewsletterSlugRouteImport.update({
+  id: '/resources/newsletter/$slug',
+  path: '/resources/newsletter/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicBlogsIndexRoute = ApiPublicBlogsIndexRouteImport.update({
@@ -488,6 +507,7 @@ export interface FileRoutesByFullPath {
   '/solutions/wealth-management': typeof SolutionsWealthManagementRoute
   '/tools/events': typeof ToolsEventsRoute
   '/tools/links': typeof ToolsLinksRoute
+  '/tools/newsletter': typeof ToolsNewsletterRoute
   '/tools/offices': typeof ToolsOfficesRoute
   '/tools/onboarding': typeof ToolsOnboardingRoute
   '/tools/pages': typeof ToolsPagesRoute
@@ -505,7 +525,9 @@ export interface FileRoutesByFullPath {
   '/cms/$id/edit': typeof CmsIdEditRoute
   '/cms/$id/preview': typeof CmsIdPreviewRoute
   '/internal/pages/new': typeof InternalPagesNewRoute
+  '/resources/newsletter/$slug': typeof ResourcesNewsletterSlugRoute
   '/internal/pages/': typeof InternalPagesIndexRoute
+  '/resources/newsletter/': typeof ResourcesNewsletterIndexRoute
   '/api/public/blogs/$slug': typeof ApiPublicBlogsSlugRoute
   '/api/public/onboarding/$office': typeof ApiPublicOnboardingOfficeRoute
   '/api/public/redirects/resolve': typeof ApiPublicRedirectsResolveRoute
@@ -561,6 +583,7 @@ export interface FileRoutesByTo {
   '/solutions/wealth-management': typeof SolutionsWealthManagementRoute
   '/tools/events': typeof ToolsEventsRoute
   '/tools/links': typeof ToolsLinksRoute
+  '/tools/newsletter': typeof ToolsNewsletterRoute
   '/tools/offices': typeof ToolsOfficesRoute
   '/tools/onboarding': typeof ToolsOnboardingRoute
   '/tools/pages': typeof ToolsPagesRoute
@@ -578,7 +601,9 @@ export interface FileRoutesByTo {
   '/cms/$id/edit': typeof CmsIdEditRoute
   '/cms/$id/preview': typeof CmsIdPreviewRoute
   '/internal/pages/new': typeof InternalPagesNewRoute
+  '/resources/newsletter/$slug': typeof ResourcesNewsletterSlugRoute
   '/internal/pages': typeof InternalPagesIndexRoute
+  '/resources/newsletter': typeof ResourcesNewsletterIndexRoute
   '/api/public/blogs/$slug': typeof ApiPublicBlogsSlugRoute
   '/api/public/onboarding/$office': typeof ApiPublicOnboardingOfficeRoute
   '/api/public/redirects/resolve': typeof ApiPublicRedirectsResolveRoute
@@ -635,6 +660,7 @@ export interface FileRoutesById {
   '/solutions/wealth-management': typeof SolutionsWealthManagementRoute
   '/tools/events': typeof ToolsEventsRoute
   '/tools/links': typeof ToolsLinksRoute
+  '/tools/newsletter': typeof ToolsNewsletterRoute
   '/tools/offices': typeof ToolsOfficesRoute
   '/tools/onboarding': typeof ToolsOnboardingRoute
   '/tools/pages': typeof ToolsPagesRoute
@@ -652,7 +678,9 @@ export interface FileRoutesById {
   '/cms/$id/edit': typeof CmsIdEditRoute
   '/cms/$id/preview': typeof CmsIdPreviewRoute
   '/internal/pages/new': typeof InternalPagesNewRoute
+  '/resources/newsletter/$slug': typeof ResourcesNewsletterSlugRoute
   '/internal/pages/': typeof InternalPagesIndexRoute
+  '/resources/newsletter/': typeof ResourcesNewsletterIndexRoute
   '/api/public/blogs/$slug': typeof ApiPublicBlogsSlugRoute
   '/api/public/onboarding/$office': typeof ApiPublicOnboardingOfficeRoute
   '/api/public/redirects/resolve': typeof ApiPublicRedirectsResolveRoute
@@ -710,6 +738,7 @@ export interface FileRouteTypes {
     | '/solutions/wealth-management'
     | '/tools/events'
     | '/tools/links'
+    | '/tools/newsletter'
     | '/tools/offices'
     | '/tools/onboarding'
     | '/tools/pages'
@@ -727,7 +756,9 @@ export interface FileRouteTypes {
     | '/cms/$id/edit'
     | '/cms/$id/preview'
     | '/internal/pages/new'
+    | '/resources/newsletter/$slug'
     | '/internal/pages/'
+    | '/resources/newsletter/'
     | '/api/public/blogs/$slug'
     | '/api/public/onboarding/$office'
     | '/api/public/redirects/resolve'
@@ -783,6 +814,7 @@ export interface FileRouteTypes {
     | '/solutions/wealth-management'
     | '/tools/events'
     | '/tools/links'
+    | '/tools/newsletter'
     | '/tools/offices'
     | '/tools/onboarding'
     | '/tools/pages'
@@ -800,7 +832,9 @@ export interface FileRouteTypes {
     | '/cms/$id/edit'
     | '/cms/$id/preview'
     | '/internal/pages/new'
+    | '/resources/newsletter/$slug'
     | '/internal/pages'
+    | '/resources/newsletter'
     | '/api/public/blogs/$slug'
     | '/api/public/onboarding/$office'
     | '/api/public/redirects/resolve'
@@ -856,6 +890,7 @@ export interface FileRouteTypes {
     | '/solutions/wealth-management'
     | '/tools/events'
     | '/tools/links'
+    | '/tools/newsletter'
     | '/tools/offices'
     | '/tools/onboarding'
     | '/tools/pages'
@@ -873,7 +908,9 @@ export interface FileRouteTypes {
     | '/cms/$id/edit'
     | '/cms/$id/preview'
     | '/internal/pages/new'
+    | '/resources/newsletter/$slug'
     | '/internal/pages/'
+    | '/resources/newsletter/'
     | '/api/public/blogs/$slug'
     | '/api/public/onboarding/$office'
     | '/api/public/redirects/resolve'
@@ -930,6 +967,7 @@ export interface RootRouteChildren {
   SolutionsWealthManagementRoute: typeof SolutionsWealthManagementRoute
   ToolsEventsRoute: typeof ToolsEventsRoute
   ToolsLinksRoute: typeof ToolsLinksRoute
+  ToolsNewsletterRoute: typeof ToolsNewsletterRoute
   ToolsOfficesRoute: typeof ToolsOfficesRoute
   ToolsOnboardingRoute: typeof ToolsOnboardingRoute
   ToolsPagesRoute: typeof ToolsPagesRoute
@@ -947,7 +985,9 @@ export interface RootRouteChildren {
   CmsIdEditRoute: typeof CmsIdEditRoute
   CmsIdPreviewRoute: typeof CmsIdPreviewRoute
   InternalPagesNewRoute: typeof InternalPagesNewRoute
+  ResourcesNewsletterSlugRoute: typeof ResourcesNewsletterSlugRoute
   InternalPagesIndexRoute: typeof InternalPagesIndexRoute
+  ResourcesNewsletterIndexRoute: typeof ResourcesNewsletterIndexRoute
   ApiPublicBlogsSlugRoute: typeof ApiPublicBlogsSlugRoute
   ApiPublicOnboardingOfficeRoute: typeof ApiPublicOnboardingOfficeRoute
   ApiPublicRedirectsResolveRoute: typeof ApiPublicRedirectsResolveRoute
@@ -1310,6 +1350,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsLinksRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools/newsletter': {
+      id: '/tools/newsletter'
+      path: '/tools/newsletter'
+      fullPath: '/tools/newsletter'
+      preLoaderRoute: typeof ToolsNewsletterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tools/offices': {
       id: '/tools/offices'
       path: '/tools/offices'
@@ -1399,6 +1446,20 @@ declare module '@tanstack/react-router' {
       path: '/internal/pages/new'
       fullPath: '/internal/pages/new'
       preLoaderRoute: typeof InternalPagesNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/resources/newsletter/': {
+      id: '/resources/newsletter/'
+      path: '/resources/newsletter'
+      fullPath: '/resources/newsletter/'
+      preLoaderRoute: typeof ResourcesNewsletterIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/resources/newsletter/$slug': {
+      id: '/resources/newsletter/$slug'
+      path: '/resources/newsletter/$slug'
+      fullPath: '/resources/newsletter/$slug'
+      preLoaderRoute: typeof ResourcesNewsletterSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/blogs/': {
@@ -1506,6 +1567,7 @@ const rootRouteChildren: RootRouteChildren = {
   SolutionsWealthManagementRoute: SolutionsWealthManagementRoute,
   ToolsEventsRoute: ToolsEventsRoute,
   ToolsLinksRoute: ToolsLinksRoute,
+  ToolsNewsletterRoute: ToolsNewsletterRoute,
   ToolsOfficesRoute: ToolsOfficesRoute,
   ToolsOnboardingRoute: ToolsOnboardingRoute,
   ToolsPagesRoute: ToolsPagesRoute,
@@ -1523,7 +1585,9 @@ const rootRouteChildren: RootRouteChildren = {
   CmsIdEditRoute: CmsIdEditRoute,
   CmsIdPreviewRoute: CmsIdPreviewRoute,
   InternalPagesNewRoute: InternalPagesNewRoute,
+  ResourcesNewsletterSlugRoute: ResourcesNewsletterSlugRoute,
   InternalPagesIndexRoute: InternalPagesIndexRoute,
+  ResourcesNewsletterIndexRoute: ResourcesNewsletterIndexRoute,
   ApiPublicBlogsSlugRoute: ApiPublicBlogsSlugRoute,
   ApiPublicOnboardingOfficeRoute: ApiPublicOnboardingOfficeRoute,
   ApiPublicRedirectsResolveRoute: ApiPublicRedirectsResolveRoute,

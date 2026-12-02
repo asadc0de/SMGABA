@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useMemo } from "react";
 import {
   ArrowRight,
@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { ResourcePost } from "@/data/resourcePosts";
 import { getPublicResources } from "@/lib/blogs.server";
+import { getPublishedNewsletterEditions } from "@/lib/newsletter.server";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Header } from "@/components/site/Header";
@@ -35,10 +36,16 @@ export const Route = createFileRoute("/resources/")({
   }),
   loader: async () => {
     try {
-      const resources = await getPublicResources();
-      return { resources: resources || [] };
+      const [resources, newsletterRes] = await Promise.all([
+        getPublicResources(),
+        getPublishedNewsletterEditions().catch(() => ({ editions: [] })),
+      ]);
+      return {
+        resources: resources || [],
+        latestEdition: newsletterRes?.editions?.[0] || null,
+      };
     } catch {
-      return { resources: [] };
+      return { resources: [], latestEdition: null };
     }
   },
   component: ResourcesPage,
@@ -89,6 +96,7 @@ function ResourcesPage() {
   const allResources = useMemo(() => {
     return loaderData?.resources || [];
   }, [loaderData?.resources]);
+  const latestEdition = loaderData?.latestEdition || null;
 
   const [activeCategory, setActiveCategory] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
@@ -277,6 +285,86 @@ function ResourcesPage() {
             </div>
           </div>
         </section>
+
+        {/* Featured Interactive Quarterly Newsletter: Mind Your Business */}
+        {latestEdition && (
+          <section className="border-b border-border/80 bg-[#f3f4f6] py-12">
+            <div className="mx-auto max-w-7xl px-6 lg:px-10">
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div className="grid items-center lg:grid-cols-12">
+                  <div className="lg:col-span-5 bg-gradient-to-br from-[#2b467a] via-[#375896] to-[#274070] p-6 sm:p-8 text-white">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-200">
+                      {latestEdition.issue_label} • VOL. {latestEdition.volume} | ISSUE{" "}
+                      {latestEdition.issue_number}
+                    </p>
+                    <h2 className="mt-2 font-newsletter-display text-3xl sm:text-4xl font-bold text-white">
+                      {latestEdition.title}
+                    </h2>
+                    <p className="mt-1.5 text-sm italic text-blue-100">
+                      {latestEdition.subtitle}
+                    </p>
+                    {latestEdition.cover_image_url && (
+                      <div className="mt-5 rounded-xl bg-white p-2.5 shadow">
+                        <img
+                          src={latestEdition.cover_image_url}
+                          alt={latestEdition.cover_image_alt || latestEdition.title}
+                          className="w-full h-44 object-cover rounded-lg"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="lg:col-span-7 p-6 sm:p-10">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#375896]/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#375896]">
+                      <BookOpen className="size-3.5" aria-hidden="true" />
+                      Interactive Quarterly Publication
+                    </span>
+                    <h3 className="mt-3 font-newsletter-display text-2xl sm:text-3xl font-bold text-[#0f172a]">
+                      Explore the Inaugural Interactive Edition
+                    </h3>
+                    <p className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed">
+                      {latestEdition.seo_description}
+                    </p>
+                    <ul className="mt-4 grid gap-2 sm:grid-cols-2 text-xs sm:text-sm text-slate-700">
+                      <li className="flex items-center gap-2">
+                        <span className="size-1.5 rounded-full bg-[#375896]" />
+                        2027 Outlook &amp; Year-End Tax Watch
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <span className="size-1.5 rounded-full bg-[#375896]" />
+                        Interactive Industry IQ Challenge
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <span className="size-1.5 rounded-full bg-[#375896]" />
+                        The Business Pulse &amp; Owner&apos;s Corner
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <span className="size-1.5 rounded-full bg-[#375896]" />
+                        2027 Owner Readiness Checklist
+                      </li>
+                    </ul>
+                    <div className="mt-6 flex flex-wrap items-center gap-3">
+                      <Link
+                        to="/resources/newsletter/$slug"
+                        params={{ slug: latestEdition.slug }}
+                        className="inline-flex items-center gap-2 rounded-full bg-[#375896] px-6 py-3 text-xs sm:text-sm font-bold uppercase tracking-wider text-white transition-all hover:bg-[#2c477a]"
+                      >
+                        Read Interactive Issue
+                        <ArrowRight className="size-4" aria-hidden="true" />
+                      </Link>
+                      <Link
+                        to="/resources/newsletter"
+                        className="inline-flex items-center gap-2 rounded-full border border-[#375896] bg-white px-5 py-3 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#375896] transition-all hover:bg-[#375896]/5"
+                      >
+                        View Quarterly Archive
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* Filters & Search Toolbar */}
         <section className="border-b border-border/80 bg-card/60 py-6">

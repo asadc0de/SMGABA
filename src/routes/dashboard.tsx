@@ -510,6 +510,23 @@ function DashboardPage() {
                 </span>
               </div>
             </Link>
+
+            {/* 6. Quarterly Newsletter CMS & Surveys */}
+            <Link
+              to="/tools/newsletter"
+              className="p-4 rounded-2xl bg-slate-50/80 hover:bg-blue-50/50 border border-slate-200/70 hover:border-blue-300 transition-all group col-span-2 sm:col-span-1"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-500 group-hover:text-[#375896]">Newsletter CMS</span>
+                <BarChart3 className="size-4 text-[#375896]" />
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="text-sm font-bold text-[#0f2142]">Mind Your Business</span>
+                <span className="text-[11px] font-semibold text-[#375896] bg-blue-50 px-1.5 py-0.5 rounded-md">
+                  Surveys
+                </span>
+              </div>
+            </Link>
           </div>
         </div>
 

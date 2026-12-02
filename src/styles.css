@@ -631,3 +631,12 @@
   color: #1b4e94 !important;
   font-weight: 700 !important;
 }
+
+/* Mind Your Business Quarterly Newsletter Typography */
+.font-newsletter-display {
+  font-family: "Bodoni Moda", "Playfair Display", Georgia, serif;
+}
+
+.font-newsletter-body {
+  font-family: "Montserrat", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+}
