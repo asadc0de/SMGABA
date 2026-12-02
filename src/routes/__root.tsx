@@ -177,59 +177,40 @@ if(typeof navigator !== 'undefined' && navigator.webdriver){
         </noscript>
         {/* End Google Tag Manager (noscript) */}
         {children}
+        {/* LeadConnector A2P SMS Registration & Chat Widget */}
+        <script
+          src="https://widgets.leadconnectorhq.com/loader.js"
+          data-resources-url="https://widgets.leadconnectorhq.com/chat-widget/loader.js"
+          data-widget-id="6b0d9dcbbc4ee5bde1fdf161"
+        />
         <Scripts />
       </body>
     </html>
   );
 }
 
-function isLandingPagePath(pathname: string): boolean {
-  const normalized = pathname.replace(/\/+$/, "").toLowerCase();
-  return normalized === "/outsourced-bookkeeping-services";
+// Temporarily false while GoHighLevel A2P verification is in progress
+const ENABLE_CHATBASE_WIDGET = false;
+
+function isInternalEditorPath(pathname: string): boolean {
+  return (
+    pathname.startsWith("/tools") ||
+    pathname.startsWith("/cms") ||
+    pathname.startsWith("/blogs-editor")
+  );
 }
 
 function LeadConnectorWidget() {
   const location = useLocation();
 
   useEffect(() => {
-    if (typeof navigator !== "undefined" && navigator.webdriver) {
-      return;
-    }
-
-    const onLandingPage = isLandingPagePath(location.pathname);
-
-    const toggleWidgetVisibility = (visible: boolean) => {
-      const selectors = ['chat-widget', 'iframe[src*="leadconnectorhq"]'];
-      selectors.forEach((selector) => {
-        document.querySelectorAll(selector).forEach((el) => {
-          (el as HTMLElement).style.display = visible ? "" : "none";
-        });
+    const isInternal = isInternalEditorPath(location.pathname);
+    const selectors = ["chat-widget", 'iframe[src*="leadconnectorhq"]'];
+    selectors.forEach((selector) => {
+      document.querySelectorAll(selector).forEach((el) => {
+        (el as HTMLElement).style.display = isInternal ? "none" : "";
       });
-    };
-
-    if (!onLandingPage) {
-      toggleWidgetVisibility(false);
-      return;
-    }
-
-    toggleWidgetVisibility(true);
-
-    if (
-      document.getElementById("leadconnector-chat-widget") ||
-      document.querySelector('script[src*="widgets.leadconnectorhq.com/loader.js"]')
-    ) {
-      return;
-    }
-
-    const script = document.createElement("script");
-    script.id = "leadconnector-chat-widget";
-    script.src = "https://widgets.leadconnectorhq.com/loader.js";
-    script.setAttribute(
-      "data-resources-url",
-      "https://widgets.leadconnectorhq.com/chat-widget/loader.js",
-    );
-    script.setAttribute("data-widget-id", "6b0d9dcbbc4ee5bde1fdf161");
-    document.body.appendChild(script);
+    });
   }, [location.pathname]);
 
   return null;
@@ -239,11 +220,6 @@ function ChatbaseWidget() {
   const location = useLocation();
 
   useEffect(() => {
-    // 1. Never load on synthetic performance audits (Lighthouse / PageSpeed / webdriver)
-    if (typeof navigator !== "undefined" && navigator.webdriver) {
-      return;
-    }
-
     const toggleChatbaseVisibility = (visible: boolean) => {
       const selectors = [
         'iframe[src*="chatbase.co"]',
@@ -257,13 +233,18 @@ function ChatbaseWidget() {
       });
     };
 
-    // 2. Do not load on internal /tools, /cms, /blogs-editor pages or on the GHL landing page
-    if (
-      location.pathname.startsWith("/tools") ||
-      location.pathname.startsWith("/cms") ||
-      location.pathname.startsWith("/blogs-editor") ||
-      isLandingPagePath(location.pathname)
-    ) {
+    if (!ENABLE_CHATBASE_WIDGET) {
+      toggleChatbaseVisibility(false);
+      return;
+    }
+
+    // 1. Never load on synthetic performance audits (Lighthouse / PageSpeed / webdriver)
+    if (typeof navigator !== "undefined" && navigator.webdriver) {
+      return;
+    }
+
+    // 2. Do not load on internal /tools, /cms, /blogs-editor pages
+    if (isInternalEditorPath(location.pathname)) {
       toggleChatbaseVisibility(false);
       return;
     }
