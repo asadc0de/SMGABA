@@ -271,14 +271,21 @@ export async function processContactSubmission(
   }
 
   // Step C: Send to GoHighLevel (GHL) Webhook if configured and relevant
-  const ghlWebhookUrl = getEnvVar("GHL_WEBHOOK_URL") || process.env.GHL_WEBHOOK_URL;
+  const DEFAULT_GHL_WEBHOOK_URL =
+    "https://services.leadconnectorhq.com/hooks/alMdYzg6xxgrIPPm5GHI/webhook-trigger/ObAJIRTwOLIIxSgLfDBv";
+  const ghlWebhookUrl =
+    getEnvVar("GHL_WEBHOOK_URL") ||
+    process.env.GHL_WEBHOOK_URL ||
+    DEFAULT_GHL_WEBHOOK_URL;
   if (ghlWebhookUrl && ghlWebhookUrl.trim()) {
     const isLandingPageLead =
       source.toLowerCase().includes("outsourced-bookkeeping") ||
       source.toLowerCase().includes("landing-page") ||
       source.toLowerCase().includes("bookkeeping") ||
+      source.toLowerCase().includes("quote") ||
       formType.toLowerCase().includes("ppc") ||
-      formType.toLowerCase().includes("landing");
+      formType.toLowerCase().includes("landing") ||
+      formType.toLowerCase().includes("quote");
 
     if (isLandingPageLead) {
       try {
@@ -286,7 +293,7 @@ export async function processContactSubmission(
         const firstName = nameParts[0] || "";
         const lastName = nameParts.slice(1).join(" ") || "";
 
-        await fetch(ghlWebhookUrl.trim(), {
+        const ghlResponse = await fetch(ghlWebhookUrl.trim(), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -298,9 +305,17 @@ export async function processContactSubmission(
             message: trimmedMessage || "",
             source: "Landing Page – Bookkeeping",
             page_url: "https://www.smgaba.com/outsourced-bookkeeping-services",
+            ...(Object.keys(extraDetails).length > 0 ? { custom_fields: extraDetails } : {}),
           }),
         });
-        console.log(`[GHL Success] Lead forwarded to GoHighLevel for ${trimmedEmail}`);
+        if (!ghlResponse.ok) {
+          const errBody = await ghlResponse.text().catch(() => "");
+          console.error(
+            `[GHL Error] Webhook returned HTTP ${ghlResponse.status}: ${errBody}`,
+          );
+        } else {
+          console.log(`[GHL Success] Lead forwarded to GoHighLevel for ${trimmedEmail}`);
+        }
       } catch (ghlErr) {
         console.error("[GHL Error] Failed to send lead to GoHighLevel:", ghlErr);
       }

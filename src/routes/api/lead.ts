@@ -30,7 +30,12 @@ export const Route = createFileRoute("/api/lead")({
           return Response.json({ error: "Missing contact info" }, { status: 400 });
         }
 
-        const ghlUrl = getEnvVar("GHL_WEBHOOK_URL") || process.env.GHL_WEBHOOK_URL;
+        const DEFAULT_GHL_WEBHOOK_URL =
+          "https://services.leadconnectorhq.com/hooks/alMdYzg6xxgrIPPm5GHI/webhook-trigger/ObAJIRTwOLIIxSgLfDBv";
+        const ghlUrl =
+          getEnvVar("GHL_WEBHOOK_URL") ||
+          process.env.GHL_WEBHOOK_URL ||
+          DEFAULT_GHL_WEBHOOK_URL;
         let ghlSent = false;
 
         if (ghlUrl && ghlUrl.trim()) {
