@@ -2,6 +2,24 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getEnvVar } from "@/lib/supabase.server";
 import { processContactSubmission } from "@/lib/contact.server";
 
+interface LeadRequestBody {
+  first_name?: string;
+  last_name?: string;
+  name?: string;
+  email?: string;
+  phone?: string;
+  company?: string;
+  companyName?: string;
+  message?: string;
+  utm_source?: string;
+  utm_campaign?: string;
+  utm_medium?: string;
+  utm_term?: string;
+  utm_content?: string;
+  source?: string;
+  page_url?: string;
+}
+
 export const Route = createFileRoute("/api/lead")({
   server: {
     handlers: {
@@ -16,9 +34,9 @@ export const Route = createFileRoute("/api/lead")({
         });
       },
       POST: async ({ request }) => {
-        let body: Record<string, any> = {};
+        let body: LeadRequestBody = {};
         try {
-          body = (await request.json()) as Record<string, any>;
+          body = (await request.json()) as LeadRequestBody;
         } catch {
           return Response.json({ error: "Invalid JSON body" }, { status: 400 });
         }
@@ -34,7 +52,7 @@ export const Route = createFileRoute("/api/lead")({
           "https://services.leadconnectorhq.com/hooks/alMdYzg6xxgrIPPm5GHI/webhook-trigger/ObAJIRTwOLIIxSgLfDBv";
         const ghlUrl =
           getEnvVar("GHL_WEBHOOK_URL") ||
-          process.env.GHL_WEBHOOK_URL ||
+          process.env["GHL_WEBHOOK_URL"] ||
           DEFAULT_GHL_WEBHOOK_URL;
         let ghlSent = false;
 
@@ -89,7 +107,9 @@ export const Route = createFileRoute("/api/lead")({
               name: fullName,
               email: email || "no-email@smgaba.com",
               phone,
-              companyName: body.company || body.companyName,
+              ...(body.company || body.companyName
+                ? { companyName: body.company || body.companyName }
+                : {}),
               message: body.message || "Lead submitted from PPC Landing Page",
               source: body.source || "Landing Page – Bookkeeping",
               formType: "PPC Landing Page Lead",

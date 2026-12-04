@@ -275,7 +275,7 @@ export async function processContactSubmission(
     "https://services.leadconnectorhq.com/hooks/alMdYzg6xxgrIPPm5GHI/webhook-trigger/ObAJIRTwOLIIxSgLfDBv";
   const ghlWebhookUrl =
     getEnvVar("GHL_WEBHOOK_URL") ||
-    process.env.GHL_WEBHOOK_URL ||
+    process.env["GHL_WEBHOOK_URL"] ||
     DEFAULT_GHL_WEBHOOK_URL;
   if (ghlWebhookUrl && ghlWebhookUrl.trim()) {
     const isLandingPageLead =
