@@ -28,6 +28,8 @@ import {
   Loader2,
   ShieldCheck,
   RefreshCw,
+  Mail,
+  KeyRound,
 } from "lucide-react";
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
@@ -47,6 +49,11 @@ import {
   purgeExpiredSurveyComments,
   type NewsletterSurveyAnalytics,
 } from "@/lib/newsletter.server";
+import {
+  getMailchimpAdminSettings,
+  saveMailchimpAdminSettings,
+  type MailchimpAdminSettingsView,
+} from "@/lib/mailchimp.server";
 import type {
   NewsletterEdition,
   NewsletterQuizQuestion,
@@ -66,7 +73,7 @@ export const Route = createFileRoute("/tools/newsletter")({
 
 const AUTH_STORAGE_KEY = "smg_tools_admin_pw";
 
-type AdminTab = "editions" | "quiz" | "survey";
+type AdminTab = "editions" | "quiz" | "survey" | "mailchimp";
 
 function escapeCsvCell(val: string | null | undefined): string {
   const s = String(val ?? "");
@@ -105,6 +112,21 @@ function NewsletterAdminPage() {
   const [analytics, setAnalytics] = useState<NewsletterSurveyAnalytics | null>(null);
   const [isLoadingAnalytics, setIsLoadingAnalytics] = useState(false);
 
+  // Mailchimp encrypted settings state
+  const [mcSettings, setMcSettings] = useState<MailchimpAdminSettingsView>({
+    audienceId: "",
+    serverPrefix: "",
+    hasApiKey: false,
+    apiKeyLast4: "",
+    requireFirstName: false,
+    requireLastName: false,
+    doubleOptIn: false,
+    enabled: false,
+  });
+  const [mcApiKeyInput, setMcApiKeyInput] = useState("");
+  const [showMcApiKey, setShowMcApiKey] = useState(false);
+  const [isSavingMc, setIsSavingMc] = useState(false);
+
   const loadOverview = async (pw: string) => {
     setIsLoading(true);
     try {
@@ -121,6 +143,10 @@ function NewsletterAdminPage() {
         const firstId = res.editions[0].id;
         setQuizFilterEditionId((prev) => prev || firstId);
         setSurveyEditionId((prev) => prev || firstId);
+      }
+      const mcRes = await getMailchimpAdminSettings({ data: { adminPassword: pw } });
+      if (mcRes.authorized && mcRes.settings) {
+        setMcSettings(mcRes.settings);
       }
     } catch {
       toast.error("Failed to load newsletter admin data.");
@@ -338,6 +364,38 @@ function NewsletterAdminPage() {
     }
   };
 
+  const handleSaveMailchimp = async (clearKey = false) => {
+    setIsSavingMc(true);
+    try {
+      const res = await saveMailchimpAdminSettings({
+        data: {
+          adminPassword,
+          audienceId: mcSettings.audienceId,
+          serverPrefix: mcSettings.serverPrefix,
+          apiKey: clearKey ? "" : mcApiKeyInput,
+          clearApiKey: clearKey,
+          requireFirstName: mcSettings.requireFirstName,
+          requireLastName: mcSettings.requireLastName,
+          doubleOptIn: mcSettings.doubleOptIn,
+          enabled: mcSettings.enabled,
+        },
+      });
+      if (res.success && res.settings) {
+        setMcSettings(res.settings);
+        setMcApiKeyInput("");
+        toast.success(
+          clearKey
+            ? "Mailchimp API key cleared."
+            : "Mailchimp settings encrypted and saved.",
+        );
+      } else {
+        toast.error(res.error || "Failed to save Mailchimp settings.");
+      }
+    } finally {
+      setIsSavingMc(false);
+    }
+  };
+
   const filteredQuestions = useMemo(
     () =>
       questions.filter(
@@ -509,6 +567,19 @@ function NewsletterAdminPage() {
           >
             <BarChart3 className="size-4" />
             Business Pulse &amp; Owner&apos;s Corner
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("mailchimp")}
+            className={cn(
+              "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors",
+              activeTab === "mailchimp"
+                ? "bg-[#375896] text-white"
+                : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100",
+            )}
+          >
+            <Mail className="size-4" />
+            Mailchimp Settings
           </button>
         </div>
 
@@ -1382,6 +1453,184 @@ function NewsletterAdminPage() {
                 </div>
               </>
             ) : null}
+          </div>
+        )}
+
+        {/* TAB 4: ENCRYPTED MAILCHIMP CONFIGURATION */}
+        {activeTab === "mailchimp" && (
+          <div className="mt-6 max-w-2xl">
+            <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-6">
+              <div className="border-b border-slate-200 pb-4">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#375896]">
+                  <KeyRound className="size-4" />
+                  <span>AES-256-GCM Encrypted Credential Storage</span>
+                </div>
+                <h2 className="mt-1 text-lg font-bold text-slate-900">
+                  Mailchimp Audience &amp; API Configuration
+                </h2>
+                <p className="mt-1 text-xs sm:text-sm text-slate-600">
+                  Paste your Mailchimp API key below. It is encrypted on the server before
+                  storage and is never sent back to the browser in plaintext.
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                <label className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={mcSettings.enabled}
+                    onChange={(e) =>
+                      setMcSettings({ ...mcSettings, enabled: e.target.checked })
+                    }
+                    className="size-4 accent-[#375896]"
+                  />
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      Enable Mailchimp Sync
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      When enabled, newsletter subscriptions on /resources sync directly to
+                      your Mailchimp Audience.
+                    </p>
+                  </div>
+                </label>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="mc-audience-id">Audience (List) ID</Label>
+                    <Input
+                      id="mc-audience-id"
+                      placeholder="e.g. a1b2c3d4e5"
+                      value={mcSettings.audienceId}
+                      onChange={(e) =>
+                        setMcSettings({ ...mcSettings, audienceId: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="mc-server-prefix">
+                      Server Prefix (auto-detected from key)
+                    </Label>
+                    <Input
+                      id="mc-server-prefix"
+                      placeholder="e.g. us21"
+                      value={mcSettings.serverPrefix}
+                      onChange={(e) =>
+                        setMcSettings({ ...mcSettings, serverPrefix: e.target.value })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="mc-api-key">Mailchimp API Key</Label>
+                    {mcSettings.hasApiKey && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                        <CheckCircle2 className="size-3" />
+                        Encrypted &amp; Saved (••••{mcSettings.apiKeyLast4})
+                      </span>
+                    )}
+                  </div>
+                  <div className="relative mt-1.5">
+                    <Input
+                      id="mc-api-key"
+                      type={showMcApiKey ? "text" : "password"}
+                      autoComplete="new-password"
+                      placeholder={
+                        mcSettings.hasApiKey
+                          ? "Enter a new key to replace the saved key"
+                          : "Paste Mailchimp API key (e.g. xxxxx-us21)"
+                      }
+                      value={mcApiKeyInput}
+                      onChange={(e) => setMcApiKeyInput(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowMcApiKey(!showMcApiKey)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      aria-label="Toggle API key visibility"
+                    >
+                      {showMcApiKey ? (
+                        <EyeOff className="size-4" />
+                      ) : (
+                        <Eye className="size-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-200 pt-4 space-y-2.5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                    Subscription Form Fields &amp; Opt-In
+                  </p>
+                  <label className="flex items-center gap-2.5 text-sm text-slate-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={mcSettings.requireFirstName}
+                      onChange={(e) =>
+                        setMcSettings({
+                          ...mcSettings,
+                          requireFirstName: e.target.checked,
+                        })
+                      }
+                      className="size-4 accent-[#375896]"
+                    />
+                    <span>Require First Name (FNAME) on subscribe form</span>
+                  </label>
+                  <label className="flex items-center gap-2.5 text-sm text-slate-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={mcSettings.requireLastName}
+                      onChange={(e) =>
+                        setMcSettings({
+                          ...mcSettings,
+                          requireLastName: e.target.checked,
+                        })
+                      }
+                      className="size-4 accent-[#375896]"
+                    />
+                    <span>Require Last Name (LNAME) on subscribe form</span>
+                  </label>
+                  <label className="flex items-center gap-2.5 text-sm text-slate-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={mcSettings.doubleOptIn}
+                      onChange={(e) =>
+                        setMcSettings({ ...mcSettings, doubleOptIn: e.target.checked })
+                      }
+                      className="size-4 accent-[#375896]"
+                    />
+                    <span>Use Mailchimp Double Opt-In (sends confirmation email)</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-4">
+                <Button
+                  onClick={() => handleSaveMailchimp(false)}
+                  disabled={isSavingMc}
+                  className="bg-[#375896] hover:bg-[#2c477a]"
+                >
+                  {isSavingMc ? (
+                    <Loader2 className="size-4 mr-1.5 animate-spin" />
+                  ) : (
+                    <Save className="size-4 mr-1.5" />
+                  )}
+                  Save Mailchimp Settings
+                </Button>
+                {mcSettings.hasApiKey && (
+                  <Button
+                    variant="outline"
+                    onClick={() => handleSaveMailchimp(true)}
+                    disabled={isSavingMc}
+                    className="text-rose-600 hover:text-rose-700"
+                  >
+                    Clear Saved API Key
+                  </Button>
+                )}
+              </div>
+            </div>
           </div>
         )}
       </main>

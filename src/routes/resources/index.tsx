@@ -13,6 +13,11 @@ import {
 import type { ResourcePost } from "@/data/resourcePosts";
 import { getPublicResources } from "@/lib/blogs.server";
 import { getPublishedNewsletterEditions } from "@/lib/newsletter.server";
+import {
+  getPublicMailchimpFormConfig,
+  subscribeToNewsletter,
+} from "@/lib/mailchimp.server";
+import { trackEvent } from "@/lib/trackEvent";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Header } from "@/components/site/Header";
@@ -36,16 +41,26 @@ export const Route = createFileRoute("/resources/")({
   }),
   loader: async () => {
     try {
-      const [resources, newsletterRes] = await Promise.all([
+      const [resources, newsletterRes, mailchimpConfig] = await Promise.all([
         getPublicResources(),
         getPublishedNewsletterEditions().catch(() => ({ editions: [] })),
+        getPublicMailchimpFormConfig().catch(() => ({
+          enabled: false,
+          requireFirstName: false,
+          requireLastName: false,
+        })),
       ]);
       return {
         resources: resources || [],
         latestEdition: newsletterRes?.editions?.[0] || null,
+        mailchimpConfig,
       };
     } catch {
-      return { resources: [], latestEdition: null };
+      return {
+        resources: [],
+        latestEdition: null,
+        mailchimpConfig: { enabled: false, requireFirstName: false, requireLastName: false },
+      };
     }
   },
   component: ResourcesPage,
@@ -97,11 +112,18 @@ function ResourcesPage() {
     return loaderData?.resources || [];
   }, [loaderData?.resources]);
   const latestEdition = loaderData?.latestEdition || null;
+  const mailchimpConfig = loaderData?.mailchimpConfig || {
+    enabled: false,
+    requireFirstName: false,
+    requireLastName: false,
+  };
 
   const [activeCategory, setActiveCategory] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [newsletterEmail, setNewsletterEmail] = useState("");
+  const [newsletterFirstName, setNewsletterFirstName] = useState("");
+  const [newsletterLastName, setNewsletterLastName] = useState("");
   const [newsletterHoneypot, setNewsletterHoneypot] = useState("");
   const [newsletterSubmitting, setNewsletterSubmitting] = useState(false);
   const [newsletterSuccess, setNewsletterSuccess] = useState(false);
@@ -114,19 +136,25 @@ function ResourcesPage() {
     setNewsletterError(null);
 
     try {
-      const response = await submitContact({
-          name: "Newsletter Subscriber",
+      const response = await subscribeToNewsletter({
+        data: {
           email: newsletterEmail.trim(),
+          firstName: newsletterFirstName.trim(),
+          lastName: newsletterLastName.trim(),
           source: "resources-newsletter",
-          formType: "Newsletter Subscription",
-          subject: `New Newsletter Subscription: ${newsletterEmail.trim()}`,
-          message: "User subscribed to monthly SMG Executive Briefing newsletter.",
           website: newsletterHoneypot || undefined,
+        },
       });
 
-      if (response.success !== false) {
+      if (response.success) {
         setNewsletterSuccess(true);
         setNewsletterEmail("");
+        setNewsletterFirstName("");
+        setNewsletterLastName("");
+        trackEvent("newsletter_subscribe", {
+          source: "resources-newsletter",
+          via: response.via || "contact",
+        });
       } else {
         setNewsletterError(response.error || "Subscription failed. Please try again.");
       }
@@ -255,6 +283,33 @@ function ResourcesPage() {
                       tabIndex={-1}
                       autoComplete="off"
                     />
+
+                    {(mailchimpConfig.requireFirstName || mailchimpConfig.requireLastName) && (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {mailchimpConfig.requireFirstName && (
+                          <input
+                            type="text"
+                            required
+                            placeholder="First name"
+                            value={newsletterFirstName}
+                            onChange={(e) => setNewsletterFirstName(e.target.value)}
+                            disabled={newsletterSubmitting}
+                            className="h-11 w-full rounded-full border border-white/20 bg-white/10 px-5 text-sm text-white placeholder:text-white/60 focus:border-white focus:outline-none disabled:opacity-50"
+                          />
+                        )}
+                        {mailchimpConfig.requireLastName && (
+                          <input
+                            type="text"
+                            required
+                            placeholder="Last name"
+                            value={newsletterLastName}
+                            onChange={(e) => setNewsletterLastName(e.target.value)}
+                            disabled={newsletterSubmitting}
+                            className="h-11 w-full rounded-full border border-white/20 bg-white/10 px-5 text-sm text-white placeholder:text-white/60 focus:border-white focus:outline-none disabled:opacity-50"
+                          />
+                        )}
+                      </div>
+                    )}
 
                     <div className="flex flex-col gap-3 sm:flex-row">
                       <input

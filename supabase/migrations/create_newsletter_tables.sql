@@ -131,3 +131,26 @@ END $$;
 
 -- Public cannot read raw survey responses (admin/service role only)
 -- Service role bypasses RLS for all server-side admin & submission operations.
+
+-- 4. Encrypted Mailchimp Configuration Table (Admin / Service Role Only)
+CREATE TABLE IF NOT EXISTS public.newsletter_mailchimp_settings (
+  id TEXT PRIMARY KEY DEFAULT 'default',
+  audience_id TEXT NOT NULL DEFAULT '',
+  server_prefix TEXT NOT NULL DEFAULT '',
+  encrypted_api_key TEXT,
+  api_key_last4 TEXT,
+  require_first_name BOOLEAN NOT NULL DEFAULT false,
+  require_last_name BOOLEAN NOT NULL DEFAULT false,
+  double_opt_in BOOLEAN NOT NULL DEFAULT false,
+  enabled BOOLEAN NOT NULL DEFAULT false,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+DROP TRIGGER IF EXISTS tr_newsletter_mailchimp_updated_at ON public.newsletter_mailchimp_settings;
+CREATE TRIGGER tr_newsletter_mailchimp_updated_at
+  BEFORE UPDATE ON public.newsletter_mailchimp_settings
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_newsletter_updated_at();
+
+ALTER TABLE public.newsletter_mailchimp_settings ENABLE ROW LEVEL SECURITY;
+-- No public read policy: service role only.
