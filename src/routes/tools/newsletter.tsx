@@ -30,6 +30,8 @@ import {
   RefreshCw,
   Mail,
   KeyRound,
+  ChevronUp,
+  ChevronDown,
 } from "lucide-react";
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
@@ -59,6 +61,7 @@ import type {
   NewsletterQuizQuestion,
   NewsletterSection,
 } from "@/data/newsletterInaugural";
+import { NewsletterSectionEditor } from "@/components/newsletter/NewsletterSectionEditor";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/tools/newsletter")({
@@ -801,6 +804,83 @@ function NewsletterAdminPage() {
                         }
                       />
                     </div>
+                    <div>
+                      <Label>Cover Eyebrow</Label>
+                      <Input
+                        value={editingEdition.eyebrow}
+                        onChange={(e) =>
+                          setEditingEdition({
+                            ...editingEdition,
+                            eyebrow: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <Label>Cover Artwork Caption</Label>
+                      <Input
+                        value={editingEdition.cover_caption}
+                        onChange={(e) =>
+                          setEditingEdition({
+                            ...editingEdition,
+                            cover_caption: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <Label>Footer Tagline</Label>
+                      <Input
+                        value={editingEdition.footer_tagline}
+                        onChange={(e) =>
+                          setEditingEdition({
+                            ...editingEdition,
+                            footer_tagline: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <Label>Publish Status</Label>
+                      <select
+                        value={editingEdition.status}
+                        onChange={(e) =>
+                          setEditingEdition({
+                            ...editingEdition,
+                            status: e.target.value as "draft" | "published" | "archived",
+                          })
+                        }
+                        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                      >
+                        <option value="draft">Draft</option>
+                        <option value="published">Published</option>
+                        <option value="archived">Archived</option>
+                      </select>
+                    </div>
+                    <div>
+                      <Label>Canonical URL</Label>
+                      <Input
+                        value={editingEdition.canonical_url}
+                        onChange={(e) =>
+                          setEditingEdition({
+                            ...editingEdition,
+                            canonical_url: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <Label>Social Share Image URL</Label>
+                      <Input
+                        value={editingEdition.social_image_url}
+                        onChange={(e) =>
+                          setEditingEdition({
+                            ...editingEdition,
+                            social_image_url: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
                     <div className="sm:col-span-2">
                       <Label>SEO Title</Label>
                       <Input
@@ -835,196 +915,79 @@ function NewsletterAdminPage() {
                       Ordered Sections ({editingEdition.sections.length})
                     </h3>
                     <div className="space-y-3">
-                      {editingEdition.sections.map((sec) => {
+                      {editingEdition.sections.map((sec, sIdx) => {
                         const isOpen = expandedSectionId === sec.id;
+                        const moveSection = (dir: -1 | 1) => {
+                          const targetIdx = sIdx + dir;
+                          if (
+                            targetIdx < 0 ||
+                            targetIdx >= editingEdition.sections.length
+                          ) {
+                            return;
+                          }
+                          const next = [...editingEdition.sections];
+                          const [item] = next.splice(sIdx, 1);
+                          if (item) {
+                            next.splice(targetIdx, 0, item);
+                            setEditingEdition({ ...editingEdition, sections: next });
+                          }
+                        };
+
                         return (
                           <div
                             key={sec.id}
                             className="rounded-lg border border-slate-200 bg-slate-50/70"
                           >
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExpandedSectionId(isOpen ? "" : sec.id)
-                              }
-                              className="w-full flex items-center justify-between px-4 py-3 text-left text-sm font-semibold text-slate-900"
-                            >
-                              <span>
+                            <div className="flex items-center justify-between gap-2 px-4 py-3">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedSectionId(isOpen ? "" : sec.id)
+                                }
+                                className="flex-1 text-left text-sm font-semibold text-slate-900"
+                              >
                                 {sec.numberLabel} — {sec.heading}
-                              </span>
-                              <span className="text-xs text-[#375896]">
-                                {isOpen ? "Collapse" : "Edit"}
-                              </span>
-                            </button>
+                              </button>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => moveSection(-1)}
+                                  disabled={sIdx === 0}
+                                  className="rounded p-1 text-slate-500 hover:bg-slate-200 disabled:opacity-30"
+                                  aria-label="Move section up"
+                                >
+                                  <ChevronUp className="size-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => moveSection(1)}
+                                  disabled={
+                                    sIdx === editingEdition.sections.length - 1
+                                  }
+                                  className="rounded p-1 text-slate-500 hover:bg-slate-200 disabled:opacity-30"
+                                  aria-label="Move section down"
+                                >
+                                  <ChevronDown className="size-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedSectionId(isOpen ? "" : sec.id)
+                                  }
+                                  className="ml-2 text-xs font-semibold text-[#375896] hover:underline"
+                                >
+                                  {isOpen ? "Collapse" : "Edit"}
+                                </button>
+                              </div>
+                            </div>
 
                             {isOpen && (
-                              <div className="border-t border-slate-200 bg-white p-4 space-y-4">
-                                <div className="grid gap-3 sm:grid-cols-2">
-                                  <div>
-                                    <Label>Section Label</Label>
-                                    <Input
-                                      value={sec.numberLabel}
-                                      onChange={(e) =>
-                                        updateSectionField(sec.id, (s) => ({
-                                          ...s,
-                                          numberLabel: e.target.value,
-                                        }))
-                                      }
-                                    />
-                                  </div>
-                                  <div>
-                                    <Label>Heading</Label>
-                                    <Input
-                                      value={sec.heading}
-                                      onChange={(e) =>
-                                        updateSectionField(sec.id, (s) => ({
-                                          ...s,
-                                          heading: e.target.value,
-                                        }))
-                                      }
-                                    />
-                                  </div>
-                                </div>
-
-                                {sec.introParagraphs && (
-                                  <div>
-                                    <Label>Intro Paragraphs (one per blank line)</Label>
-                                    <textarea
-                                      rows={4}
-                                      className="mt-1 w-full rounded-md border border-input px-3 py-2 text-sm"
-                                      value={sec.introParagraphs.join("\n\n")}
-                                      onChange={(e) =>
-                                        updateSectionField(sec.id, (s) => ({
-                                          ...s,
-                                          introParagraphs: e.target.value
-                                            .split(/\n\n+/)
-                                            .filter(Boolean),
-                                        }))
-                                      }
-                                    />
-                                  </div>
-                                )}
-
-                                {sec.bodyParagraphs && (
-                                  <div>
-                                    <Label>Body Paragraphs (one per blank line)</Label>
-                                    <textarea
-                                      rows={4}
-                                      className="mt-1 w-full rounded-md border border-input px-3 py-2 text-sm"
-                                      value={sec.bodyParagraphs.join("\n\n")}
-                                      onChange={(e) =>
-                                        updateSectionField(sec.id, (s) => ({
-                                          ...s,
-                                          bodyParagraphs: e.target.value
-                                            .split(/\n\n+/)
-                                            .filter(Boolean),
-                                        }))
-                                      }
-                                    />
-                                  </div>
-                                )}
-
-                                {sec.takeaway && (
-                                  <div>
-                                    <Label>SMG Business Takeaway</Label>
-                                    <textarea
-                                      rows={2}
-                                      className="mt-1 w-full rounded-md border border-input px-3 py-2 text-sm"
-                                      value={sec.takeaway.text}
-                                      onChange={(e) =>
-                                        updateSectionField(sec.id, (s) => ({
-                                          ...s,
-                                          takeaway: {
-                                            title: s.takeaway?.title || "SMG Business Takeaway",
-                                            text: e.target.value,
-                                          },
-                                        }))
-                                      }
-                                    />
-                                  </div>
-                                )}
-
-                                {sec.eventsConfig && (
-                                  <div className="grid gap-3 sm:grid-cols-2 border-t border-slate-200 pt-3">
-                                    <div className="sm:col-span-2">
-                                      <Label>Webinar Title</Label>
-                                      <Input
-                                        value={sec.eventsConfig.webinarTitle}
-                                        onChange={(e) =>
-                                          updateSectionField(sec.id, (s) => ({
-                                            ...s,
-                                            eventsConfig: {
-                                              ...s.eventsConfig!,
-                                              webinarTitle: e.target.value,
-                                            },
-                                          }))
-                                        }
-                                      />
-                                    </div>
-                                    <div>
-                                      <Label>Webinar Date &amp; Time</Label>
-                                      <Input
-                                        value={sec.eventsConfig.webinarDateDisplay}
-                                        onChange={(e) =>
-                                          updateSectionField(sec.id, (s) => ({
-                                            ...s,
-                                            eventsConfig: {
-                                              ...s.eventsConfig!,
-                                              webinarDateDisplay: e.target.value,
-                                            },
-                                          }))
-                                        }
-                                      />
-                                    </div>
-                                    <div>
-                                      <Label>Webinar Expiry (ISO 8601)</Label>
-                                      <Input
-                                        value={sec.eventsConfig.webinarExpiryIso}
-                                        onChange={(e) =>
-                                          updateSectionField(sec.id, (s) => ({
-                                            ...s,
-                                            eventsConfig: {
-                                              ...s.eventsConfig!,
-                                              webinarExpiryIso: e.target.value,
-                                            },
-                                          }))
-                                        }
-                                      />
-                                    </div>
-                                    <div>
-                                      <Label>Registration URL</Label>
-                                      <Input
-                                        value={sec.eventsConfig.webinarRegistrationUrl}
-                                        onChange={(e) =>
-                                          updateSectionField(sec.id, (s) => ({
-                                            ...s,
-                                            eventsConfig: {
-                                              ...s.eventsConfig!,
-                                              webinarRegistrationUrl: e.target.value,
-                                            },
-                                          }))
-                                        }
-                                      />
-                                    </div>
-                                    <div>
-                                      <Label>Recording URL (shown after expiry)</Label>
-                                      <Input
-                                        value={sec.eventsConfig.webinarRecordingUrl || ""}
-                                        placeholder="https://..."
-                                        onChange={(e) =>
-                                          updateSectionField(sec.id, (s) => ({
-                                            ...s,
-                                            eventsConfig: {
-                                              ...s.eventsConfig!,
-                                              webinarRecordingUrl: e.target.value,
-                                            },
-                                          }))
-                                        }
-                                      />
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
+                              <NewsletterSectionEditor
+                                section={sec}
+                                onChange={(updated) =>
+                                  updateSectionField(sec.id, () => updated)
+                                }
+                              />
                             )}
                           </div>
                         );
