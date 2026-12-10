@@ -253,13 +253,13 @@ function ResourcesPage() {
               <div className="lg:col-span-7">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-blue-300">
                   <Mail className="size-4" />
-                  <span>SMG Executive Briefing</span>
+                  <span>SMG QUARTERLY BUSINESS INSIGHTS</span>
                 </div>
                 <h2 className="mt-2 font-serif-hero text-2xl sm:text-3xl font-bold text-white">
-                  Get Industry Insights Delivered Monthly
+                  Smarter Insights for Better Business Decisions
                 </h2>
                 <p className="mt-2 text-sm text-slate-200 sm:text-base">
-                  Join hundreds of restaurateurs, developers, and business owners who receive our curated hospitality, grant, and tax analysis.
+                  Stay informed with Mind Your Business, SMG&apos;s quarterly newsletter featuring practical insights on business trends, accounting, tax planning, technology, and strategies to help your business grow.
                 </p>
               </div>
 
@@ -268,7 +268,7 @@ function ResourcesPage() {
                   <div className="rounded-2xl bg-white/10 border border-white/20 p-5 text-center">
                     <p className="font-bold text-white text-base">Thank you for subscribing!</p>
                     <p className="mt-1 text-xs text-slate-200">
-                      You will receive the next edition of the SMG Executive Briefing in your inbox.
+                      You will receive the next edition of Mind Your Business in your inbox.
                     </p>
                   </div>
                 ) : (
