@@ -632,11 +632,11 @@
   font-weight: 700 !important;
 }
 
-/* Mind Your Business Quarterly Newsletter Typography */
+/* Mind Your Business Quarterly Newsletter Typography (aligned with SMGABA site fonts) */
 .font-newsletter-display {
-  font-family: "Bodoni Moda", "Playfair Display", Georgia, serif;
+  font-family: "Playfair Display", "Instrument Serif", Georgia, serif;
 }
 
 .font-newsletter-body {
-  font-family: "Montserrat", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
 }
