@@ -500,6 +500,7 @@ export const saveNewsletterEdition = createServerFn({ method: "POST" })
           seo_description: ed.seo_description,
           canonical_url: ed.canonical_url,
           social_image_url: ed.social_image_url,
+          pdf_url: ed.pdf_url || null,
           sections: ed.sections,
         });
         if (error) {
@@ -549,6 +550,7 @@ export const duplicateNewsletterEdition = createServerFn({ method: "POST" })
       issue_label: `Draft Issue ${nextIssueNum} | Copy of ${source.issue_label}`,
       status: "draft",
       canonical_url: `https://www.smgaba.com/resources/newsletter/${newSlug}`,
+      pdf_url: "",
     };
 
     const sourceQuestions = await fetchQuestionsForEditionInternal(source.id, true);
@@ -579,6 +581,7 @@ export const duplicateNewsletterEdition = createServerFn({ method: "POST" })
         seo_description: cloned.seo_description,
         canonical_url: cloned.canonical_url,
         social_image_url: cloned.social_image_url,
+        pdf_url: null,
         sections: cloned.sections,
       });
       if (error) return { success: false, error: error.message };
@@ -848,4 +851,61 @@ export const purgeExpiredSurveyComments = createServerFn({ method: "POST" })
     });
     writeLocalJson(SURVEYS_FILE, next);
     return { success: true, purgedCount };
+  });
+
+export const uploadNewsletterPdf = createServerFn({ method: "POST" })
+  .validator((data: any) => {
+    const payload = data && typeof data === "object" && data.data ? data.data : data;
+    return {
+      adminPassword: String(payload?.adminPassword || ""),
+      fileName: String(payload?.fileName || "newsletter.pdf"),
+      base64Data: String(payload?.base64Data || ""),
+    };
+  })
+  .handler(async ({ data }): Promise<{ success: boolean; url?: string; error?: string }> => {
+    if (!isAdminAuthorized(data.adminPassword)) {
+      return { success: false, error: "Unauthorized" };
+    }
+    if (!data.base64Data) {
+      return { success: false, error: "No PDF file data provided." };
+    }
+
+    const cleanName = data.fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const uniqueFile = `${Date.now()}-${cleanName.endsWith(".pdf") ? cleanName : `${cleanName}.pdf`}`;
+    const buffer = Buffer.from(data.base64Data, "base64");
+
+    const supabase = await getSupabaseServerClient();
+    if (supabase) {
+      const bucketName = "newsletter-pdfs";
+      // Ensure bucket exists (ignore error if already exists)
+      await supabase.storage
+        .createBucket(bucketName, { public: true })
+        .catch(() => null);
+
+      const storagePath = `editions/${uniqueFile}`;
+      const { error: uploadError } = await supabase.storage
+        .from(bucketName)
+        .upload(storagePath, buffer, {
+          contentType: "application/pdf",
+          upsert: true,
+        });
+
+      if (uploadError) {
+        return { success: false, error: uploadError.message };
+      }
+
+      const { data: urlData } = supabase.storage
+        .from(bucketName)
+        .getPublicUrl(storagePath);
+
+      return { success: true, url: urlData.publicUrl };
+    }
+
+    // Local fallback if Supabase isn't configured
+    const pdfDir = path.resolve(process.cwd(), "public", "pdfs", "newsletter");
+    if (!fs.existsSync(pdfDir)) {
+      fs.mkdirSync(pdfDir, { recursive: true });
+    }
+    fs.writeFileSync(path.join(pdfDir, uniqueFile), buffer);
+    return { success: true, url: `/pdfs/newsletter/${uniqueFile}` };
   });

@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   Printer,
   Sparkles,
+  Download,
 } from "lucide-react";
 import type {
   NewsletterEdition,
@@ -907,10 +908,29 @@ export function NewsletterIssueView({
               </Link>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <span className="hidden sm:inline-block text-[11px] font-bold uppercase tracking-[0.16em] text-[#e5be73]">
                 {edition.issue_label}
               </span>
+              {edition.pdf_url && (
+                <a
+                  href={edition.pdf_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  download
+                  onClick={() =>
+                    trackEvent("newsletter_cta_click", {
+                      issue_id: edition.id,
+                      cta_label: "Download PDF",
+                      cta_destination: edition.pdf_url,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-4 py-1.5 text-xs font-semibold text-white backdrop-blur-sm hover:bg-white/25 transition-colors"
+                >
+                  <Download className="size-3.5" aria-hidden="true" />
+                  Download PDF
+                </a>
+              )}
               <button
                 type="button"
                 onClick={() => window.print()}

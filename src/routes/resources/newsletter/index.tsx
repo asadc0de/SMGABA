@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, BookOpen, Calendar } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Calendar, Download } from "lucide-react";
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
 import { SubpageHero } from "@/components/site/SubpageHero";
@@ -114,7 +114,7 @@ function NewsletterArchivePage() {
                         {ed.seo_description}
                       </p>
 
-                      <div className="mt-6">
+                      <div className="mt-6 flex flex-wrap items-center gap-3">
                         <Link
                           to="/resources/newsletter/$slug"
                           params={{ slug: ed.slug }}
@@ -123,6 +123,18 @@ function NewsletterArchivePage() {
                           Read Interactive Issue
                           <ArrowRight className="size-4" aria-hidden="true" />
                         </Link>
+                        {ed.pdf_url && (
+                          <a
+                            href={ed.pdf_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            download
+                            className="inline-flex items-center gap-2 rounded-full border border-[#375896] bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#375896] transition-all hover:bg-[#375896]/5"
+                          >
+                            <Download className="size-3.5" aria-hidden="true" />
+                            Download PDF
+                          </a>
+                        )}
                       </div>
                     </div>
                   </article>

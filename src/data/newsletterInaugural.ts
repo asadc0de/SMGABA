@@ -177,6 +177,7 @@ export interface NewsletterEdition {
   seo_description: string;
   canonical_url: string;
   social_image_url: string;
+  pdf_url?: string;
   sections: NewsletterSection[];
   created_at?: string;
   updated_at?: string;
@@ -206,6 +207,7 @@ export const INAUGURAL_EDITION: NewsletterEdition = {
     "SMG's quarterly business intelligence publication: 2027 outlook, year-end tax planning, margin advisory, AI in bookkeeping, Industry IQ Challenge, and Business Pulse.",
   canonical_url: "https://www.smgaba.com/resources/newsletter/december-2026",
   social_image_url: "/images/newsletter/fugio-smg-coin.jpg",
+  pdf_url: "",
   sections: [
     {
       id: "from-smg",

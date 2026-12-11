@@ -23,10 +23,14 @@ CREATE TABLE IF NOT EXISTS public.newsletter_editions (
   seo_description TEXT,
   canonical_url TEXT,
   social_image_url TEXT,
+  pdf_url TEXT,
   sections JSONB NOT NULL DEFAULT '[]'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
+
+ALTER TABLE public.newsletter_editions
+  ADD COLUMN IF NOT EXISTS pdf_url TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_newsletter_editions_status_date
   ON public.newsletter_editions (status, publish_date DESC);

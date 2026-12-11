@@ -49,6 +49,7 @@ import {
   deleteNewsletterQuizQuestion,
   getNewsletterSurveyAnalytics,
   purgeExpiredSurveyComments,
+  uploadNewsletterPdf,
   type NewsletterSurveyAnalytics,
 } from "@/lib/newsletter.server";
 import {
@@ -103,6 +104,7 @@ function NewsletterAdminPage() {
   // Selected edition for editing
   const [editingEdition, setEditingEdition] = useState<NewsletterEdition | null>(null);
   const [isSavingEdition, setIsSavingEdition] = useState(false);
+  const [isUploadingPdf, setIsUploadingPdf] = useState(false);
   const [expandedSectionId, setExpandedSectionId] = useState<string>("");
 
   // Quiz bank state
@@ -246,6 +248,43 @@ function NewsletterAdminPage() {
       }
     } finally {
       setIsSavingEdition(false);
+    }
+  };
+
+  const handleUploadPdf = async (file: File) => {
+    if (!editingEdition) return;
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      toast.error("Please select a valid PDF file.");
+      return;
+    }
+    setIsUploadingPdf(true);
+    try {
+      const base64Data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result || "");
+          resolve(result.includes(",") ? result.split(",")[1] || "" : result);
+        };
+        reader.onerror = () => reject(new Error("Failed to read file"));
+        reader.readAsDataURL(file);
+      });
+      const res = await uploadNewsletterPdf({
+        data: {
+          adminPassword,
+          fileName: file.name,
+          base64Data,
+        },
+      });
+      if (res.success && res.url) {
+        setEditingEdition({ ...editingEdition, pdf_url: res.url });
+        toast.success("PDF uploaded! Click Save Changes to publish the link.");
+      } else {
+        toast.error(res.error || "Failed to upload PDF.");
+      }
+    } catch {
+      toast.error("Error reading or uploading PDF file.");
+    } finally {
+      setIsUploadingPdf(false);
     }
   };
 
@@ -880,6 +919,44 @@ function NewsletterAdminPage() {
                           })
                         }
                       />
+                    </div>
+                    <div className="sm:col-span-2 rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-2.5">
+                      <Label>Downloadable PDF Edition (Optional)</Label>
+                      <p className="text-xs text-slate-500">
+                        Upload a PDF (e.g., Canva export) or paste a PDF URL so readers can
+                        download this edition directly from the Archive and issue page.
+                      </p>
+                      <div className="flex flex-col sm:flex-row gap-2.5">
+                        <Input
+                          placeholder="https://... or upload PDF"
+                          value={editingEdition.pdf_url || ""}
+                          onChange={(e) =>
+                            setEditingEdition({
+                              ...editingEdition,
+                              pdf_url: e.target.value,
+                            })
+                          }
+                        />
+                        <label className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                          {isUploadingPdf ? (
+                            <Loader2 className="size-3.5 animate-spin" />
+                          ) : (
+                            <Download className="size-3.5" />
+                          )}
+                          <span>{isUploadingPdf ? "Uploading..." : "Upload PDF"}</span>
+                          <input
+                            type="file"
+                            accept="application/pdf,.pdf"
+                            className="hidden"
+                            disabled={isUploadingPdf}
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) handleUploadPdf(f);
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                      </div>
                     </div>
                     <div className="sm:col-span-2">
                       <Label>SEO Title</Label>
