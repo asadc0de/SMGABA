@@ -25,6 +25,7 @@ import {
   Clock,
   Lock,
   ExternalLink,
+  HelpCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BOOKING_ROUTE } from "@/data/calendly";
@@ -330,8 +331,20 @@ export function Header({ settings, headerContent }: { settings?: CmsSiteSettings
         </aside>
       )}
       <header className={cn("fixed inset-x-0 top-0 z-50 px-3 sm:px-6 lg:px-8 pt-2 sm:pt-2.5 transition-all duration-300 pointer-events-none", headerContent?.announcementBanner?.enabled && "top-8")}>
-      {/* ── Top-Right Client Hub Login Bar (Option 1) ── */}
-      <div className="mx-auto w-full max-w-[1260px] flex justify-end mb-1.5 pr-2 sm:pr-4 pointer-events-auto">
+      {/* ── Top-Right Client Hub Login + FAQs Bar ── */}
+      <div className="mx-auto w-full max-w-[1260px] flex justify-end items-center gap-2 mb-1.5 pr-2 sm:pr-4 pointer-events-auto">
+        <a
+          href="/client-hub-faqs"
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs sm:text-[13px] font-bold uppercase tracking-[0.11em] transition-all duration-200 backdrop-blur-md border",
+            scrolled
+              ? "bg-[#0b172e]/85 text-blue-100 border-white/20 shadow-md hover:bg-[#14284d] hover:text-white"
+              : "bg-[#0b172e]/45 text-blue-100 border-white/15 shadow-xs hover:bg-[#0b172e]/75 hover:text-white"
+          )}
+        >
+          <HelpCircle className="size-3.5 text-blue-200 shrink-0" aria-hidden="true" />
+          <span>FAQs</span>
+        </a>
         <a
           href="https://cc.cchaxcess.com/#/firm/KhOvqn"
           target="_blank"
@@ -756,6 +769,14 @@ export function Header({ settings, headerContent }: { settings?: CmsSiteSettings
           })}
 
           <div className="pt-4 space-y-2.5">
+            <a
+              href="/client-hub-faqs"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center justify-center gap-2 rounded-full border border-white/20 bg-white/5 py-2.5 text-xs font-bold uppercase tracking-wider text-blue-100 hover:bg-white/15 hover:text-white"
+            >
+              <HelpCircle className="size-3.5 text-blue-300" aria-hidden="true" />
+              <span>Client Hub FAQs</span>
+            </a>
             <a
               href="https://cc.cchaxcess.com/#/firm/KhOvqn"
               target="_blank"

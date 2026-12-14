@@ -527,6 +527,23 @@ function DashboardPage() {
                 </span>
               </div>
             </Link>
+
+            {/* 7. Client Hub FAQs CMS */}
+            <Link
+              to="/tools/client-hub-faqs"
+              className="p-4 rounded-2xl bg-slate-50/80 hover:bg-blue-50/50 border border-slate-200/70 hover:border-blue-300 transition-all group col-span-2 sm:col-span-1"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-500 group-hover:text-[#375896]">Portal Guide</span>
+                <FileText className="size-4 text-[#375896]" />
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="text-sm font-bold text-[#0f2142]">Client Hub FAQs</span>
+                <span className="text-[11px] font-semibold text-[#375896] bg-blue-50 px-1.5 py-0.5 rounded-md">
+                  Videos
+                </span>
+              </div>
+            </Link>
           </div>
         </div>
 

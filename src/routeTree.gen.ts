@@ -16,6 +16,7 @@ import { Route as AutomotiveRouteImport } from './routes/automotive'
 import { Route as BlogsEditorRouteImport } from './routes/blogs-editor'
 import { Route as BookanappointmentRouteImport } from './routes/bookanappointment'
 import { Route as CareersRouteImport } from './routes/careers'
+import { Route as ClientHubFaqsRouteImport } from './routes/client-hub-faqs'
 import { Route as ConstructionRouteImport } from './routes/construction'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DashboardRouteImport } from './routes/dashboard'
@@ -57,6 +58,7 @@ import { Route as SolutionsCfoAdvisoryServicesRouteImport } from './routes/solut
 import { Route as SolutionsTaxRouteImport } from './routes/solutions/tax'
 import { Route as SolutionsWealthManagementRouteImport } from './routes/solutions/wealth-management'
 import { Route as ToolsIndexRouteImport } from './routes/tools/index'
+import { Route as ToolsClientHubFaqsRouteImport } from './routes/tools/client-hub-faqs'
 import { Route as ToolsEventsRouteImport } from './routes/tools/events'
 import { Route as ToolsLinksRouteImport } from './routes/tools/links'
 import { Route as ToolsNewsletterRouteImport } from './routes/tools/newsletter'
@@ -117,6 +119,11 @@ const BookanappointmentRoute = BookanappointmentRouteImport.update({
 const CareersRoute = CareersRouteImport.update({
   id: '/careers',
   path: '/careers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClientHubFaqsRoute = ClientHubFaqsRouteImport.update({
+  id: '/client-hub-faqs',
+  path: '/client-hub-faqs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConstructionRoute = ConstructionRouteImport.update({
@@ -326,6 +333,11 @@ const ToolsIndexRoute = ToolsIndexRouteImport.update({
   path: '/tools/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ToolsClientHubFaqsRoute = ToolsClientHubFaqsRouteImport.update({
+  id: '/tools/client-hub-faqs',
+  path: '/tools/client-hub-faqs',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ToolsEventsRoute = ToolsEventsRouteImport.update({
   id: '/tools/events',
   path: '/tools/events',
@@ -469,6 +481,7 @@ export interface FileRoutesByFullPath {
   '/blogs-editor': typeof BlogsEditorRoute
   '/bookanappointment': typeof BookanappointmentRoute
   '/careers': typeof CareersRoute
+  '/client-hub-faqs': typeof ClientHubFaqsRoute
   '/construction': typeof ConstructionRoute
   '/contact': typeof ContactRoute
   '/dashboard': typeof DashboardRoute
@@ -505,6 +518,7 @@ export interface FileRoutesByFullPath {
   '/solutions/cfo-advisory-services': typeof SolutionsCfoAdvisoryServicesRoute
   '/solutions/tax': typeof SolutionsTaxRoute
   '/solutions/wealth-management': typeof SolutionsWealthManagementRoute
+  '/tools/client-hub-faqs': typeof ToolsClientHubFaqsRoute
   '/tools/events': typeof ToolsEventsRoute
   '/tools/links': typeof ToolsLinksRoute
   '/tools/newsletter': typeof ToolsNewsletterRoute
@@ -545,6 +559,7 @@ export interface FileRoutesByTo {
   '/blogs-editor': typeof BlogsEditorRoute
   '/bookanappointment': typeof BookanappointmentRoute
   '/careers': typeof CareersRoute
+  '/client-hub-faqs': typeof ClientHubFaqsRoute
   '/construction': typeof ConstructionRoute
   '/contact': typeof ContactRoute
   '/dashboard': typeof DashboardRoute
@@ -581,6 +596,7 @@ export interface FileRoutesByTo {
   '/solutions/cfo-advisory-services': typeof SolutionsCfoAdvisoryServicesRoute
   '/solutions/tax': typeof SolutionsTaxRoute
   '/solutions/wealth-management': typeof SolutionsWealthManagementRoute
+  '/tools/client-hub-faqs': typeof ToolsClientHubFaqsRoute
   '/tools/events': typeof ToolsEventsRoute
   '/tools/links': typeof ToolsLinksRoute
   '/tools/newsletter': typeof ToolsNewsletterRoute
@@ -622,6 +638,7 @@ export interface FileRoutesById {
   '/blogs-editor': typeof BlogsEditorRoute
   '/bookanappointment': typeof BookanappointmentRoute
   '/careers': typeof CareersRoute
+  '/client-hub-faqs': typeof ClientHubFaqsRoute
   '/construction': typeof ConstructionRoute
   '/contact': typeof ContactRoute
   '/dashboard': typeof DashboardRoute
@@ -658,6 +675,7 @@ export interface FileRoutesById {
   '/solutions/cfo-advisory-services': typeof SolutionsCfoAdvisoryServicesRoute
   '/solutions/tax': typeof SolutionsTaxRoute
   '/solutions/wealth-management': typeof SolutionsWealthManagementRoute
+  '/tools/client-hub-faqs': typeof ToolsClientHubFaqsRoute
   '/tools/events': typeof ToolsEventsRoute
   '/tools/links': typeof ToolsLinksRoute
   '/tools/newsletter': typeof ToolsNewsletterRoute
@@ -700,6 +718,7 @@ export interface FileRouteTypes {
     | '/blogs-editor'
     | '/bookanappointment'
     | '/careers'
+    | '/client-hub-faqs'
     | '/construction'
     | '/contact'
     | '/dashboard'
@@ -736,6 +755,7 @@ export interface FileRouteTypes {
     | '/solutions/cfo-advisory-services'
     | '/solutions/tax'
     | '/solutions/wealth-management'
+    | '/tools/client-hub-faqs'
     | '/tools/events'
     | '/tools/links'
     | '/tools/newsletter'
@@ -776,6 +796,7 @@ export interface FileRouteTypes {
     | '/blogs-editor'
     | '/bookanappointment'
     | '/careers'
+    | '/client-hub-faqs'
     | '/construction'
     | '/contact'
     | '/dashboard'
@@ -812,6 +833,7 @@ export interface FileRouteTypes {
     | '/solutions/cfo-advisory-services'
     | '/solutions/tax'
     | '/solutions/wealth-management'
+    | '/tools/client-hub-faqs'
     | '/tools/events'
     | '/tools/links'
     | '/tools/newsletter'
@@ -852,6 +874,7 @@ export interface FileRouteTypes {
     | '/blogs-editor'
     | '/bookanappointment'
     | '/careers'
+    | '/client-hub-faqs'
     | '/construction'
     | '/contact'
     | '/dashboard'
@@ -888,6 +911,7 @@ export interface FileRouteTypes {
     | '/solutions/cfo-advisory-services'
     | '/solutions/tax'
     | '/solutions/wealth-management'
+    | '/tools/client-hub-faqs'
     | '/tools/events'
     | '/tools/links'
     | '/tools/newsletter'
@@ -929,6 +953,7 @@ export interface RootRouteChildren {
   BlogsEditorRoute: typeof BlogsEditorRoute
   BookanappointmentRoute: typeof BookanappointmentRoute
   CareersRoute: typeof CareersRoute
+  ClientHubFaqsRoute: typeof ClientHubFaqsRoute
   ConstructionRoute: typeof ConstructionRoute
   ContactRoute: typeof ContactRoute
   DashboardRoute: typeof DashboardRoute
@@ -965,6 +990,7 @@ export interface RootRouteChildren {
   SolutionsCfoAdvisoryServicesRoute: typeof SolutionsCfoAdvisoryServicesRoute
   SolutionsTaxRoute: typeof SolutionsTaxRoute
   SolutionsWealthManagementRoute: typeof SolutionsWealthManagementRoute
+  ToolsClientHubFaqsRoute: typeof ToolsClientHubFaqsRoute
   ToolsEventsRoute: typeof ToolsEventsRoute
   ToolsLinksRoute: typeof ToolsLinksRoute
   ToolsNewsletterRoute: typeof ToolsNewsletterRoute
@@ -1047,6 +1073,13 @@ declare module '@tanstack/react-router' {
       path: '/careers'
       fullPath: '/careers'
       preLoaderRoute: typeof CareersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/client-hub-faqs': {
+      id: '/client-hub-faqs'
+      path: '/client-hub-faqs'
+      fullPath: '/client-hub-faqs'
+      preLoaderRoute: typeof ClientHubFaqsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/construction': {
@@ -1336,6 +1369,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools/client-hub-faqs': {
+      id: '/tools/client-hub-faqs'
+      path: '/tools/client-hub-faqs'
+      fullPath: '/tools/client-hub-faqs'
+      preLoaderRoute: typeof ToolsClientHubFaqsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tools/events': {
       id: '/tools/events'
       path: '/tools/events'
@@ -1529,6 +1569,7 @@ const rootRouteChildren: RootRouteChildren = {
   BlogsEditorRoute: BlogsEditorRoute,
   BookanappointmentRoute: BookanappointmentRoute,
   CareersRoute: CareersRoute,
+  ClientHubFaqsRoute: ClientHubFaqsRoute,
   ConstructionRoute: ConstructionRoute,
   ContactRoute: ContactRoute,
   DashboardRoute: DashboardRoute,
@@ -1565,6 +1606,7 @@ const rootRouteChildren: RootRouteChildren = {
   SolutionsCfoAdvisoryServicesRoute: SolutionsCfoAdvisoryServicesRoute,
   SolutionsTaxRoute: SolutionsTaxRoute,
   SolutionsWealthManagementRoute: SolutionsWealthManagementRoute,
+  ToolsClientHubFaqsRoute: ToolsClientHubFaqsRoute,
   ToolsEventsRoute: ToolsEventsRoute,
   ToolsLinksRoute: ToolsLinksRoute,
   ToolsNewsletterRoute: ToolsNewsletterRoute,
