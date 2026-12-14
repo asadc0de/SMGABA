@@ -23,6 +23,8 @@ import {
   Sparkles,
   MapPin,
   Clock,
+  Lock,
+  ExternalLink,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BOOKING_ROUTE } from "@/data/calendly";
@@ -327,7 +329,25 @@ export function Header({ settings, headerContent }: { settings?: CmsSiteSettings
           )}
         </aside>
       )}
-      <header className={cn("fixed inset-x-0 top-0 z-50 px-3 sm:px-6 lg:px-8 pt-3 sm:pt-4 transition-all duration-300 pointer-events-none", headerContent?.announcementBanner?.enabled && "top-8")}>
+      <header className={cn("fixed inset-x-0 top-0 z-50 px-3 sm:px-6 lg:px-8 pt-2 sm:pt-2.5 transition-all duration-300 pointer-events-none", headerContent?.announcementBanner?.enabled && "top-8")}>
+      {/* ── Top-Right Client Hub Login Bar (Option 1) ── */}
+      <div className="mx-auto w-full max-w-[1260px] flex justify-end mb-1.5 pr-2 sm:pr-4 pointer-events-auto">
+        <a
+          href="https://cc.cchaxcess.com/#/firm/KhOvqn"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(
+            "inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs sm:text-[13px] font-bold uppercase tracking-[0.11em] transition-all duration-200 backdrop-blur-md border",
+            scrolled
+              ? "bg-[#0b172e]/85 text-white border-white/20 shadow-md hover:bg-[#14284d]"
+              : "bg-[#0b172e]/45 text-white/95 border-white/15 shadow-xs hover:bg-[#0b172e]/75 hover:text-white"
+          )}
+        >
+          <Lock className="size-3.5 text-blue-200 shrink-0" aria-hidden="true" />
+          <span>Client Hub Login</span>
+          <ExternalLink className="size-3 text-blue-200/90 shrink-0" aria-hidden="true" />
+        </a>
+      </div>
       <div
         className={cn(
           "mx-auto w-full max-w-[1260px] transition-all duration-300 pointer-events-auto rounded-full",
@@ -735,8 +755,19 @@ export function Header({ settings, headerContent }: { settings?: CmsSiteSettings
             );
           })}
 
-          {ctaButton.enabled && (
-            <div className="pt-4">
+          <div className="pt-4 space-y-2.5">
+            <a
+              href="https://cc.cchaxcess.com/#/firm/KhOvqn"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 py-2.5 text-xs font-bold uppercase tracking-wider text-blue-100 hover:bg-white/15 hover:text-white"
+            >
+              <Lock className="size-3.5 text-blue-300" aria-hidden="true" />
+              <span>Client Hub Login</span>
+              <ExternalLink className="size-3 text-blue-300" aria-hidden="true" />
+            </a>
+            {ctaButton.enabled && (
               <a
                 href={ctaButton.href}
                 onClick={() => setOpen(false)}
@@ -745,8 +776,8 @@ export function Header({ settings, headerContent }: { settings?: CmsSiteSettings
                 <span>{ctaButton.label || "Schedule Consultation"}</span>
                 <ArrowRight className="size-3.5" />
               </a>
-            </div>
-          )}
+            )}
+          </div>
         </nav>
       </div>
     </header>
