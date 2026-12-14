@@ -84,6 +84,11 @@ function ContactPage() {
       return;
     }
 
+    if (!formData.phone.trim()) {
+      setErrorMessage("Please enter your phone number.");
+      return;
+    }
+
     if (!formData.message.trim()) {
       setErrorMessage("Please enter a message regarding your inquiry.");
       return;
@@ -307,12 +312,13 @@ function ContactPage() {
                             htmlFor="contact-phone"
                             className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5"
                           >
-                            Phone Number{" "}
-                            <span className="text-xs font-normal text-slate-400">(Optional)</span>
+                            Phone Number <span className="text-rose-500">*</span>
                           </label>
                           <input
                             id="contact-phone"
                             type="tel"
+                            required
+                            aria-required="true"
                             value={formData.phone}
                             onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                             placeholder="(555) 000-0000"
