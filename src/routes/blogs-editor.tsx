@@ -575,159 +575,180 @@ function parseHtmlToBlocks(html: string): ContentBlock[] {
   doc.body.querySelectorAll(".active-table-cell").forEach((el) => el.classList.remove("active-table-cell"));
   // Strip any remaining data-tsd-source attributes from all elements in the parsed DOM
   doc.body.querySelectorAll("[data-tsd-source]").forEach((el) => el.removeAttribute("data-tsd-source"));
-  const nodes = Array.from(doc.body.childNodes);
   const blocks: ContentBlock[] = [];
 
-  for (const node of nodes) {
-    if (node.nodeType === Node.TEXT_NODE) {
-      const text = node.textContent?.trim();
-      if (text) {
+  const BLOCK_SELECTOR = "p, div, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, table, hr, figure";
+
+  const pushParagraphHtml = (rawInnerHtml: string, rawText: string) => {
+    const innerHtml = cleanInnerHtml(cleanWordHtml(rawInnerHtml.trim()));
+    const textContent = (rawText.trim() || "").replace(/&#39;|&amp;#39;/g, "'");
+    if (!textContent && !innerHtml) return;
+    blocks.push({
+      type: "p",
+      text: textContent,
+      html: innerHtml || linksToHtml(textContent),
+    });
+  };
+
+  const walkNodes = (nodeList: Node[]) => {
+    let inlineTextParts: string[] = [];
+    let inlineHtmlParts: string[] = [];
+
+    const flushInline = () => {
+      const text = inlineTextParts.join(" ").trim().replace(/&#39;|&amp;#39;/g, "'");
+      const rawHtml = cleanWordHtml(inlineHtmlParts.join("").trim());
+      if (text || rawHtml) {
         blocks.push({
           type: "p",
           text,
-          html: linksToHtml(text),
+          html: rawHtml || linksToHtml(text),
         });
       }
-      continue;
-    }
+      inlineTextParts = [];
+      inlineHtmlParts = [];
+    };
 
-    if (node.nodeType !== Node.ELEMENT_NODE) continue;
-    const el = node as HTMLElement;
-    const tagName = el.tagName.toLowerCase();
-
-    // Skip empty dummy elements like <p><br></p>
-    if ((tagName === "p" || tagName === "div") && (!el.textContent?.trim() && !el.querySelector("img, table, hr"))) {
-      continue;
-    }
-
-    if (tagName === "h2") {
-      blocks.push({ type: "h2", text: el.textContent?.trim() || "" });
-    } else if (tagName === "h3") {
-      blocks.push({ type: "h3", text: el.textContent?.trim() || "" });
-    } else if (tagName === "h4") {
-      blocks.push({ type: "h4", text: el.textContent?.trim() || "" });
-    } else if (tagName === "blockquote") {
-      blocks.push({ type: "blockquote", text: el.textContent?.trim() || "" });
-    } else if (tagName === "hr" || el.getAttribute("data-block-type") === "divider" || el.querySelector("hr")) {
-      blocks.push({ type: "divider" });
-    } else if (tagName === "ul") {
-      const items = Array.from(el.querySelectorAll("li"))
-        .map((li) => cleanInnerHtml(li.innerHTML.trim()))
-        .filter(Boolean);
-      if (items.length > 0) {
-        blocks.push({ type: "ul", items });
+    for (const node of nodeList) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        const text = node.textContent?.trim();
+        if (text) {
+          inlineTextParts.push(text);
+          inlineHtmlParts.push(escapeHtml(text));
+        }
+        continue;
       }
-    } else if (tagName === "ol") {
-      const items = Array.from(el.querySelectorAll("li"))
-        .map((li) => cleanInnerHtml(li.innerHTML.trim()))
-        .filter(Boolean);
-      if (items.length > 0) {
-        blocks.push({ type: "ol", items });
+
+      if (node.nodeType !== Node.ELEMENT_NODE) continue;
+      const el = node as HTMLElement;
+      const tagName = el.tagName.toLowerCase();
+
+      // Skip empty dummy elements like <p><br></p>
+      if (
+        (tagName === "p" || tagName === "div") &&
+        !el.textContent?.trim() &&
+        !el.querySelector("img, table, hr")
+      ) {
+        continue;
       }
-    } else if (tagName === "figure" || el.classList.contains("article-image") || tagName === "img" || el.querySelector("img")) {
-      const img = tagName === "img" ? (el as HTMLImageElement) : el.querySelector("img");
-      const caption = el.querySelector("figcaption")?.textContent?.trim() || "";
-      if (img?.getAttribute("src")) {
+
+      if (tagName === "h1" || tagName === "h2") {
+        flushInline();
+        const text = el.textContent?.trim() || "";
+        if (text) blocks.push({ type: "h2", text });
+      } else if (tagName === "h3") {
+        flushInline();
+        const text = el.textContent?.trim() || "";
+        if (text) blocks.push({ type: "h3", text });
+      } else if (tagName === "h4" || tagName === "h5" || tagName === "h6") {
+        flushInline();
+        const text = el.textContent?.trim() || "";
+        if (text) blocks.push({ type: "h4", text });
+      } else if (tagName === "blockquote") {
+        flushInline();
+        const text = el.textContent?.trim() || "";
+        if (text) blocks.push({ type: "blockquote", text });
+      } else if (tagName === "hr" || el.getAttribute("data-block-type") === "divider") {
+        flushInline();
+        blocks.push({ type: "divider" });
+      } else if (tagName === "ul") {
+        flushInline();
+        const items = Array.from(el.querySelectorAll(":scope > li, li"))
+          .filter((li) => li.closest("ul") === el)
+          .map((li) => cleanInnerHtml(cleanWordHtml(li.innerHTML.trim())))
+          .filter(Boolean);
+        if (items.length > 0) {
+          blocks.push({ type: "ul", items });
+        }
+      } else if (tagName === "ol") {
+        flushInline();
+        const items = Array.from(el.querySelectorAll(":scope > li, li"))
+          .filter((li) => li.closest("ol") === el)
+          .map((li) => cleanInnerHtml(cleanWordHtml(li.innerHTML.trim())))
+          .filter(Boolean);
+        if (items.length > 0) {
+          blocks.push({ type: "ol", items });
+        }
+      } else if (el.classList.contains("article-callout") || el.getAttribute("data-block-type") === "callout") {
+        flushInline();
+        const title =
+          el.querySelector("h4, strong, .callout-title")?.textContent?.replace(/^[💡\s]+/, "").trim() ||
+          "Advisory Note";
+        const text = el.querySelector("p, .callout-text")?.textContent?.trim() || el.textContent?.trim() || "";
         blocks.push({
-          type: "image",
-          url: img.getAttribute("src") || "",
-          alt: img.getAttribute("alt") || "",
-          caption: caption || undefined,
-          size: "full",
+          type: "callout",
+          calloutType: "tip",
+          title,
+          text,
         });
-      }
-    } else if (el.classList.contains("article-callout") || el.getAttribute("data-block-type") === "callout") {
-      const title = el.querySelector("h4, strong, .callout-title")?.textContent?.replace(/^[💡\s]+/, "").trim() || "Advisory Note";
-      const text = el.querySelector("p, .callout-text")?.textContent?.trim() || el.textContent?.trim() || "";
-      blocks.push({
-        type: "callout",
-        calloutType: "tip",
-        title,
-        text,
-      });
-    } else if (el.classList.contains("article-stat") || el.getAttribute("data-block-type") === "stat") {
-      const statNumber = el.querySelector(".stat-number")?.textContent?.trim() || "85%";
-      const statLabel = el.querySelector(".stat-label")?.textContent?.trim() || "";
-      blocks.push({
-        type: "stat",
-        statNumber,
-        statLabel,
-      });
-    } else if (tagName === "table" || el.querySelector("table")) {
-      const table = tagName === "table" ? (el as HTMLTableElement) : el.querySelector("table")!;
-      const headerThs = Array.from(table.querySelectorAll("thead th, tr:first-child th"));
-      const headers = headerThs.map((th) => th.textContent?.trim() || "");
-      const bodyRows = Array.from(table.querySelectorAll("tbody tr"));
-      const effectiveRows = bodyRows.length > 0 ? bodyRows : Array.from(table.querySelectorAll("tr")).slice(headers.length > 0 ? 1 : 0);
-      const rows = effectiveRows.map((tr) => Array.from(tr.querySelectorAll("td")).map((td) => td.textContent?.trim() || ""));
-      blocks.push({
-        type: "table",
-        hasHeader: headers.length > 0,
-        headers: headers.length > 0 ? headers : ["Column 1", "Column 2"],
-        rows: rows.length > 0 ? rows : [["Data 1", "Data 2"]],
-      });
-    } else if (el.querySelector("ul, ol") && !el.classList.contains("article-callout") && !el.classList.contains("article-stat")) {
-      // Wrapper div/p containing list(s) and accompanying paragraphs
-      const childNodes = Array.from(el.childNodes);
-      let currentTextParts: string[] = [];
-      let currentHtmlParts: string[] = [];
-
-      const flushText = () => {
-        const text = currentTextParts.join(" ").trim().replace(/&#39;|&amp;#39;/g, "'");
-        const rawHtml = cleanWordHtml(currentHtmlParts.join("").trim());
-        if (text || rawHtml) {
+      } else if (el.classList.contains("article-stat") || el.getAttribute("data-block-type") === "stat") {
+        flushInline();
+        const statNumber = el.querySelector(".stat-number")?.textContent?.trim() || "85%";
+        const statLabel = el.querySelector(".stat-label")?.textContent?.trim() || "";
+        blocks.push({
+          type: "stat",
+          statNumber,
+          statLabel,
+        });
+      } else if (tagName === "figure" || el.classList.contains("article-image") || tagName === "img") {
+        flushInline();
+        const img = tagName === "img" ? (el as HTMLImageElement) : el.querySelector("img");
+        const caption = el.querySelector("figcaption")?.textContent?.trim() || "";
+        if (img?.getAttribute("src")) {
           blocks.push({
-            type: "p",
-            text,
-            html: rawHtml || linksToHtml(text),
+            type: "image",
+            url: img.getAttribute("src") || "",
+            alt: img.getAttribute("alt") || "",
+            caption: caption || undefined,
+            size: "full",
           });
         }
-        currentTextParts = [];
-        currentHtmlParts = [];
-      };
-
-      for (const child of childNodes) {
-        if (child.nodeType === Node.ELEMENT_NODE) {
-          const childEl = child as HTMLElement;
-          const childTag = childEl.tagName.toLowerCase();
-          if (childTag === "ul") {
-            flushText();
-            const items = Array.from(childEl.querySelectorAll("li"))
-              .map((li) => cleanInnerHtml(li.innerHTML.trim()))
-              .filter(Boolean);
-            if (items.length > 0) blocks.push({ type: "ul", items });
-          } else if (childTag === "ol") {
-            flushText();
-            const items = Array.from(childEl.querySelectorAll("li"))
-              .map((li) => cleanInnerHtml(li.innerHTML.trim()))
-              .filter(Boolean);
-            if (items.length > 0) blocks.push({ type: "ol", items });
-          } else {
-            currentTextParts.push(childEl.textContent?.trim() || "");
-            currentHtmlParts.push(cleanInnerHtml(childEl.outerHTML));
-          }
-        } else if (child.nodeType === Node.TEXT_NODE) {
-          const t = child.textContent?.trim();
-          if (t) {
-            currentTextParts.push(t);
-            currentHtmlParts.push(escapeHtml(t));
-          }
-        }
-      }
-      flushText();
-    } else {
-      // General paragraph or div
-      const innerHtml = cleanInnerHtml(cleanWordHtml(el.innerHTML.trim()));
-      const textContent = (el.textContent?.trim() || "").replace(/&#39;|&amp;#39;/g, "'");
-      if (textContent || innerHtml) {
+      } else if (tagName === "table") {
+        flushInline();
+        const table = el as HTMLTableElement;
+        const headerThs = Array.from(table.querySelectorAll("thead th, tr:first-child th"));
+        const headers = headerThs.map((th) => th.textContent?.trim() || "");
+        const bodyRows = Array.from(table.querySelectorAll("tbody tr"));
+        const effectiveRows =
+          bodyRows.length > 0
+            ? bodyRows
+            : Array.from(table.querySelectorAll("tr")).slice(headers.length > 0 ? 1 : 0);
+        const rows = effectiveRows.map((tr) =>
+          Array.from(tr.querySelectorAll("td")).map((td) => td.textContent?.trim() || ""),
+        );
         blocks.push({
-          type: "p",
-          text: textContent,
-          html: innerHtml,
+          type: "table",
+          hasHeader: headers.length > 0,
+          headers: headers.length > 0 ? headers : ["Column 1", "Column 2"],
+          rows: rows.length > 0 ? rows : [["Data 1", "Data 2"]],
         });
+      } else if (el.querySelector(BLOCK_SELECTOR)) {
+        // Unwrap container elements (e.g. Google Docs <b id="docs-internal-guid-..."> or Word <div>)
+        flushInline();
+        walkNodes(Array.from(el.childNodes));
+      } else if (tagName === "p" || tagName === "div") {
+        flushInline();
+        // Split on double <br> if contentEditable inserted <br><br> inside a single paragraph
+        const rawParts = el.innerHTML.split(/<br\s*\/?>\s*<br\s*\/?>/i);
+        if (rawParts.length > 1) {
+          for (const part of rawParts) {
+            const tmp = document.createElement("div");
+            tmp.innerHTML = part;
+            pushParagraphHtml(part, tmp.textContent || "");
+          }
+        } else {
+          pushParagraphHtml(el.innerHTML, el.textContent || "");
+        }
+      } else {
+        // Inline element (e.g. <strong>, <em>, <a>, <span>)
+        inlineTextParts.push(el.textContent?.trim() || "");
+        inlineHtmlParts.push(cleanInnerHtml(el.outerHTML));
       }
     }
-  }
+
+    flushInline();
+  };
+
+  walkNodes(Array.from(doc.body.childNodes));
 
   return blocks.length > 0 ? blocks : [{ type: "p", text: "" }];
 }
