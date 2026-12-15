@@ -923,6 +923,29 @@ function BlogsEditorPage() {
     setIsHighlightPickerOpen(false);
   };
 
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const syncDocumentToBlocks = (): ContentBlock[] | null => {
+    if (canvasMode !== "document" || !editorRef.current) return null;
+    const wysiwygHtml = editorRef.current.innerHTML || "";
+    const parsed = parseHtmlToBlocks(wysiwygHtml);
+    if (
+      parsed.length > 0 &&
+      parsed.some(
+        (b) =>
+          (b.text && b.text.trim()) ||
+          (b.html && b.html.trim()) ||
+          (b.items && b.items.length > 0) ||
+          (b.src && b.src.trim()) ||
+          (b.rows && b.rows.length > 0),
+      )
+    ) {
+      setCurrentPost((prev) => ({ ...prev, blocks: parsed }));
+      return parsed;
+    }
+    return null;
+  };
+
   const handleWysiwygInput = () => {
     if (!editorRef.current) return;
     const text = editorRef.current.innerText || "";
@@ -930,6 +953,11 @@ function BlogsEditorPage() {
     const paras = text.split(/\n\s*\n/).filter((p) => p.trim().length > 0).length;
     setEditorWordCount(words);
     setEditorParagraphCount(paras);
+
+    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = setTimeout(() => {
+      syncDocumentToBlocks();
+    }, 250);
   };
 
   // Restore editor DOM content whenever switching to 'edit' view or 'write' tab
@@ -2388,13 +2416,7 @@ function BlogsEditorPage() {
   };
 
   const handleOpenPreview = () => {
-    if (canvasMode === "document" && editorRef.current) {
-      const wysiwygHtml = editorRef.current.innerHTML || "";
-      const parsed = parseHtmlToBlocks(wysiwygHtml);
-      if (parsed.length > 0 && parsed.some((b) => (b.text && b.text.trim()) || (b.html && b.html.trim()))) {
-        setCurrentPost((prev) => ({ ...prev, blocks: parsed }));
-      }
-    }
+    syncDocumentToBlocks();
     setActiveTab("preview");
   };
 
@@ -2409,14 +2431,8 @@ function BlogsEditorPage() {
     setIsSaving(true);
 
     try {
-      let activeBlocks = currentPost.blocks;
-      if (canvasMode === "document" && editorRef.current) {
-        const wysiwygHtml = editorRef.current.innerHTML || "";
-        const parsed = parseHtmlToBlocks(wysiwygHtml);
-        if (parsed.length > 0 && parsed.some((b) => (b.text && b.text.trim()) || (b.html && b.html.trim()))) {
-          activeBlocks = parsed;
-        }
-      }
+      const synced = syncDocumentToBlocks();
+      const activeBlocks = synced || currentPost.blocks;
 
       const normalizedBlocks = (activeBlocks || []).map((block) => {
         if (block.type === "p") {
@@ -3302,7 +3318,10 @@ function BlogsEditorPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setEditorSubTab("settings")}
+                    onClick={() => {
+                      syncDocumentToBlocks();
+                      setEditorSubTab("settings");
+                    }}
                     className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
                       editorSubTab === "settings"
                         ? "bg-white text-navy font-bold shadow-xs"
@@ -4572,6 +4591,7 @@ function BlogsEditorPage() {
                           contentEditable="true"
                           suppressContentEditableWarning
                           onInput={handleWysiwygInput}
+                          onBlur={() => syncDocumentToBlocks()}
                           onClick={handleEditorClick}
                           onContextMenu={handleEditorContextMenu}
                           onPaste={(e) => {
@@ -4605,6 +4625,12 @@ function BlogsEditorPage() {
                                 }
                               }
                               handleWysiwygInput();
+                              setTimeout(() => syncDocumentToBlocks(), 0);
+                            } else {
+                              setTimeout(() => {
+                                handleWysiwygInput();
+                                syncDocumentToBlocks();
+                              }, 0);
                             }
                           }}
                           className="w-full prose prose-slate max-w-none focus:outline-none"
@@ -5454,7 +5480,11 @@ function BlogsEditorPage() {
 
                 {currentPost.slug && (
                   <a
-                    href={`/${currentPost.slug}`}
+                    href={
+                      currentPost.destination === "resource"
+                        ? `/resources/${currentPost.slug}`
+                        : `/blog/${currentPost.slug}`
+                    }
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 px-3 h-8 text-xs font-semibold text-slate-700 shadow-2xs transition"
