@@ -9,7 +9,8 @@ export type NewsletterSectionType =
   | "business_pulse"
   | "checklist"
   | "events_community"
-  | "sources_notes";
+  | "sources_notes"
+  | "custom_article";
 
 export interface NewsletterCardItem {
   id: string;
@@ -71,6 +72,10 @@ export interface NewsletterSection {
   takeaway?: {
     title: string;
     text: string;
+  };
+  ctaButton?: {
+    label: string;
+    url: string;
   };
   sources?: NewsletterLinkItem[];
   sourceNote?: string;

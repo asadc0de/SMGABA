@@ -574,6 +574,47 @@ export function NewsletterSectionEditor({
         </div>
       )}
 
+      {/* Optional Action Button (Custom Sections) */}
+      {(section.ctaButton !== undefined || section.type === "custom_article") && (
+        <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-4 space-y-2.5">
+          <Label className="text-xs font-bold uppercase tracking-wider text-slate-700">
+            Action Button (Optional)
+          </Label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label className="text-xs">Button Label</Label>
+              <Input
+                placeholder="e.g. Claim or Activate a Trump Account"
+                value={section.ctaButton?.label || ""}
+                onChange={(e) =>
+                  update({
+                    ctaButton: {
+                      label: e.target.value,
+                      url: section.ctaButton?.url || "",
+                    },
+                  })
+                }
+              />
+            </div>
+            <div>
+              <Label className="text-xs">Button URL</Label>
+              <Input
+                placeholder="https://..."
+                value={section.ctaButton?.url || ""}
+                onChange={(e) =>
+                  update({
+                    ctaButton: {
+                      label: section.ctaButton?.label || "",
+                      url: e.target.value,
+                    },
+                  })
+                }
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Section-Level Sources */}
       {section.sources !== undefined && (
         <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-4 space-y-2.5">

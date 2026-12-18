@@ -672,6 +672,111 @@ function renderSectionBody(
         </div>
       );
 
+    case "custom_article":
+      return (
+        <div className="mt-8 space-y-6">
+          {section.subheading && (
+            <p className="text-lg font-bold text-[#0f172a] leading-snug max-w-3xl">
+              {section.subheading}
+            </p>
+          )}
+
+          {section.introParagraphs && section.introParagraphs.length > 0 && (
+            <div className="max-w-4xl space-y-4">
+              {section.introParagraphs.map((p, i) => (
+                <p key={i} className="text-base text-[#334155] leading-[1.8]">
+                  {p}
+                </p>
+              ))}
+            </div>
+          )}
+
+          {section.bullets && section.bullets.length > 0 && (
+            <div className="rounded-2xl border border-slate-200 bg-[#f8fafc] p-6 sm:p-8 max-w-4xl">
+              {section.bulletHeading && (
+                <h3 className="font-newsletter-display text-xl sm:text-2xl font-bold text-[#375896] mb-4">
+                  {section.bulletHeading}
+                </h3>
+              )}
+              <ul className="space-y-3 text-sm sm:text-base text-[#334155] leading-relaxed">
+                {section.bullets.map((b, i) => (
+                  <li key={i} className="flex items-start gap-3">
+                    <span className="mt-2 size-2 rounded-full bg-[#375896] shrink-0" />
+                    <span>{b}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {section.bodyParagraphs && section.bodyParagraphs.length > 0 && (
+            <div className="max-w-4xl space-y-4">
+              {section.bodyParagraphs.map((p, i) => (
+                <p key={i} className="text-base text-[#334155] leading-[1.8]">
+                  {p}
+                </p>
+              ))}
+            </div>
+          )}
+
+          {section.callout && section.callout.text && (
+            <CalloutBox
+              title={section.callout.title}
+              text={section.callout.text}
+              onAltBg={isAltBg}
+            />
+          )}
+
+          {section.takeaway && section.takeaway.text && (
+            <TakeawayBox title={section.takeaway.title} text={section.takeaway.text} />
+          )}
+
+          {section.ctaButton?.label && section.ctaButton?.url && (
+            <div className="pt-2">
+              <a
+                href={section.ctaButton.url}
+                target={section.ctaButton.url.startsWith("http") ? "_blank" : undefined}
+                rel={
+                  section.ctaButton.url.startsWith("http")
+                    ? "noopener noreferrer"
+                    : undefined
+                }
+                onClick={() =>
+                  trackEvent("newsletter_cta_click", {
+                    issue_id: edition.id,
+                    cta_label: section.ctaButton?.label,
+                    cta_destination: section.ctaButton?.url,
+                  })
+                }
+                className="inline-flex items-center gap-2 rounded-full bg-[#375896] px-7 py-3.5 text-xs sm:text-sm font-bold uppercase tracking-wider text-white shadow-sm transition-all hover:bg-[#233b6c]"
+              >
+                <span>{section.ctaButton.label}</span>
+                <ExternalLink className="size-4" aria-hidden="true" />
+              </a>
+            </div>
+          )}
+
+          {section.sources && section.sources.length > 0 && (
+            <div className="pt-2 text-xs sm:text-sm text-[#64748b] flex flex-wrap gap-x-3 gap-y-1">
+              <span className="font-semibold text-[#334155]">Sources:</span>
+              {section.sources.map((src, idx) => (
+                <span key={src.url + idx}>
+                  {idx > 0 && " · "}
+                  <a
+                    href={src.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline hover:text-[#375896]"
+                  >
+                    {src.label}
+                  </a>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+
     default:
       return null;
   }

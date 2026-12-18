@@ -988,9 +988,50 @@ function NewsletterAdminPage() {
 
                   {/* Ordered Sections Editor */}
                   <div className="border-t border-slate-200 pt-5">
-                    <h3 className="text-sm font-bold uppercase tracking-wider text-slate-700 mb-3">
-                      Ordered Sections ({editingEdition.sections.length})
-                    </h3>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                      <h3 className="text-sm font-bold uppercase tracking-wider text-slate-700">
+                        Ordered Sections ({editingEdition.sections.length})
+                      </h3>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          const nextNum = String(
+                            editingEdition.sections.length + 1,
+                          ).padStart(2, "0");
+                          const newId = `custom-${Date.now()}`;
+                          const newSection: NewsletterSection = {
+                            id: newId,
+                            type: "custom_article",
+                            numberLabel: `${nextNum} / NEW UPDATE`,
+                            navLabel: `${nextNum} New Update`,
+                            heading: "New Section Heading",
+                            introParagraphs: ["Add your section introduction here..."],
+                            bulletHeading: "Key Steps or Highlights:",
+                            bullets: ["First bullet point"],
+                            bodyParagraphs: [],
+                            callout: {
+                              title: "Note / Reminder:",
+                              text: "",
+                            },
+                            ctaButton: {
+                              label: "",
+                              url: "",
+                            },
+                            sources: [],
+                          };
+                          setEditingEdition({
+                            ...editingEdition,
+                            sections: [...editingEdition.sections, newSection],
+                          });
+                          setExpandedSectionId(newId);
+                        }}
+                      >
+                        <Plus className="size-3.5 mr-1" />
+                        Add New Section
+                      </Button>
+                    </div>
                     <div className="space-y-3">
                       {editingEdition.sections.map((sec, sIdx) => {
                         const isOpen = expandedSectionId === sec.id;
@@ -1055,6 +1096,29 @@ function NewsletterAdminPage() {
                                 >
                                   {isOpen ? "Collapse" : "Edit"}
                                 </button>
+                                {sec.type === "custom_article" && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (
+                                        window.confirm(
+                                          `Remove section "${sec.heading}"?`,
+                                        )
+                                      ) {
+                                        setEditingEdition({
+                                          ...editingEdition,
+                                          sections: editingEdition.sections.filter(
+                                            (s) => s.id !== sec.id,
+                                          ),
+                                        });
+                                      }
+                                    }}
+                                    className="ml-1 rounded p-1 text-rose-600 hover:bg-rose-50"
+                                    aria-label="Delete custom section"
+                                  >
+                                    <Trash2 className="size-3.5" />
+                                  </button>
+                                )}
                               </div>
                             </div>
 
