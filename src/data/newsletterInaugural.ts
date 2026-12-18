@@ -737,6 +737,50 @@ export const INAUGURAL_EDITION: NewsletterEdition = {
           "This publication is intended for general educational purposes and does not constitute specific accounting, tax, legal or financial advice. Business circumstances and applicable requirements may vary. Readers should consult their professional advisors before making decisions based on this information. Industry benchmarks are illustrative and may use different definitions across sources.",
       },
     },
+    {
+      id: "trump-accounts-live",
+      type: "custom_article",
+      numberLabel: "12 / SPECIAL UPDATE",
+      navLabel: "12 Trump Accounts",
+      heading: "Trump Accounts Are Live: Claim and Activate Your Child’s Account",
+      introParagraphs: [
+        "The U.S. Treasury has automatically enrolled eligible children in Trump Accounts. However, a parent or guardian must still claim and activate the account through the official Trump Accounts app to manage it, make or receive contributions, and request any available federal seed contribution.",
+        "A child generally qualifies if they have a valid Social Security number and remain under age 18 through December 31 of the year the account is established. The one-time $1,000 federal contribution has narrower requirements: the child must be a U.S. citizen born between January 1, 2025, and December 31, 2028, have a valid Social Security number, and the responsible adult must specifically elect the contribution.",
+      ],
+      bulletHeading: "How to claim and activate the account:",
+      bullets: [
+        "Visit TrumpAccounts.gov and follow the official link to download the app, or use TrumpAccount.com.",
+        "Enter the parent or guardian’s information and the child’s legal name, Social Security number and date of birth.",
+        "Verify your identity and relationship to the child. The verification process may require a government-issued ID and live selfie.",
+        "Elect the $1,000 contribution if the child qualifies, submit the claim and complete the activation steps provided in the app or official email.",
+      ],
+      bodyParagraphs: [
+        "Once claimed, family members, friends and employers may generally contribute up to a combined $5,000 per child annually.",
+        "A timely development: SpaceX has announced a forward-looking commitment to contribute one newly issued Class A share to every “currently active” Trump Account, with Elon Musk pledging a matching number of shares. Distribution details and required approvals remain pending, so this should be presented as a potential benefit—not a guaranteed contribution.",
+      ],
+      callout: {
+        title: "Security reminder:",
+        text: "Initial activation emails should come only from no-reply@TrumpAccounts.Treasury.gov. Never provide passwords or one-time verification codes by email, text or phone.",
+      },
+      ctaButton: {
+        label: "Claim or Activate a Trump Account",
+        url: "https://trumpaccounts.gov/",
+      },
+      sources: [
+        {
+          label: "Internal Revenue Service",
+          url: "https://www.irs.gov/trumpaccounts",
+        },
+        {
+          label: "Trump Accounts (Form 4547 Support)",
+          url: "https://trumpaccount.com/us/en/support/articles/form-4547/",
+        },
+        {
+          label: "SpaceX Investor Relations",
+          url: "https://ir.spacex.com/updates/releases-details/2026/SpaceX-to-Invest-in-the-Next-Generation-of-Americans-2026-r_LYQ5cH94/",
+        },
+      ],
+    },
   ],
 };
 
