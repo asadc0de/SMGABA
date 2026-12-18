@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   Lock,
   Eye,
@@ -15,6 +15,12 @@ import {
   ShieldCheck,
   AlertCircle,
   PlayCircle,
+  HelpCircle,
+  Video,
+  FileText,
+  FolderEdit,
+  Upload,
+  Zap,
 } from "lucide-react";
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
@@ -23,27 +29,37 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { verifyAdminPassword } from "@/lib/webinar-redirects";
+import { uploadCmsImage } from "@/lib/cms.server";
 import {
-  getAdminClientHubFaqs,
+  getAdminClientHubResources,
   saveClientHubFaq,
   deleteClientHubFaq,
+  renameClientHubCategory,
+  saveClientHubVideo,
+  deleteClientHubVideo,
+  saveClientHubResourceSettings,
   type ClientHubFaqItem,
+  type ClientHubVideoItem,
+  type ClientHubResourceSettings,
 } from "@/lib/client-hub-faqs.server";
+import { DEFAULT_RESOURCE_SETTINGS } from "@/data/clientHubResourcesData";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/tools/client-hub-faqs")({
   head: () => ({
     meta: [
-      { title: "Client Hub FAQs CMS | SMG ABA Admin" },
+      { title: "Client Hub Resources CMS | SMG ABA Admin" },
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),
-  component: ClientHubFaqsAdminPage,
+  component: ClientHubResourcesAdminPage,
 });
 
 const AUTH_STORAGE_KEY = "smg_tools_admin_pw";
 
-function ClientHubFaqsAdminPage() {
+type CmsTab = "faqs" | "categories" | "videos" | "page";
+
+function ClientHubResourcesAdminPage() {
   const [adminPassword, setAdminPassword] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -51,19 +67,40 @@ function ClientHubFaqsAdminPage() {
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const [authError, setAuthError] = useState("");
 
+  const [activeTab, setActiveTab] = useState<CmsTab>("faqs");
   const [faqs, setFaqs] = useState<ClientHubFaqItem[]>([]);
+  const [videos, setVideos] = useState<ClientHubVideoItem[]>([]);
+  const [settings, setSettings] = useState<ClientHubResourceSettings>(
+    DEFAULT_RESOURCE_SETTINGS,
+  );
   const [tablesReady, setTablesReady] = useState(true);
-  const [editingFaq, setEditingFaq] = useState<ClientHubFaqItem | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
 
-  const loadFaqs = async (pw: string) => {
-    const res = await getAdminClientHubFaqs({ data: { adminPassword: pw } });
+  // FAQs tab state
+  const [faqCategoryFilter, setFaqCategoryFilter] = useState("All");
+  const [editingFaq, setEditingFaq] = useState<ClientHubFaqItem | null>(null);
+  const [isSavingFaq, setIsSavingFaq] = useState(false);
+
+  // Categories tab state
+  const [renamingCat, setRenamingCat] = useState<{ oldName: string; newName: string } | null>(null);
+
+  // Videos tab state
+  const [editingVideo, setEditingVideo] = useState<ClientHubVideoItem | null>(null);
+  const [isSavingVideo, setIsSavingVideo] = useState(false);
+
+  // Page settings state
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
+  const [isUploadingGraphic, setIsUploadingGraphic] = useState(false);
+
+  const loadAll = async (pw: string) => {
+    const res = await getAdminClientHubResources({ data: { adminPassword: pw } });
     if (!res.authorized) {
       setIsAuthenticated(false);
       setAuthError("Invalid password.");
       return;
     }
     setFaqs(res.faqs);
+    setVideos(res.videos);
+    setSettings(res.settings);
     setTablesReady(res.tablesReady);
   };
 
@@ -80,7 +117,7 @@ function ClientHubFaqsAdminPage() {
           if (res?.valid) {
             setAdminPassword(saved);
             setIsAuthenticated(true);
-            loadFaqs(saved);
+            loadAll(saved);
           }
         })
         .finally(() => setIsCheckingAuth(false));
@@ -98,15 +135,32 @@ function ClientHubFaqsAdminPage() {
       localStorage.setItem(AUTH_STORAGE_KEY, passwordInput);
       setAdminPassword(passwordInput);
       setIsAuthenticated(true);
-      loadFaqs(passwordInput);
+      loadAll(passwordInput);
     } else {
       setAuthError("Incorrect admin password.");
     }
   };
 
-  const handleSave = async () => {
+  const categoryStats = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const f of faqs) {
+      counts.set(f.category, (counts.get(f.category) || 0) + 1);
+    }
+    return Array.from(counts.entries());
+  }, [faqs]);
+
+  const filteredFaqs = useMemo(
+    () =>
+      faqs.filter(
+        (f) => faqCategoryFilter === "All" || f.category === faqCategoryFilter,
+      ),
+    [faqs, faqCategoryFilter],
+  );
+
+  // FAQ handlers
+  const handleSaveFaq = async () => {
     if (!editingFaq) return;
-    setIsSaving(true);
+    setIsSavingFaq(true);
     try {
       const res = await saveClientHubFaq({
         data: { adminPassword, faq: editingFaq },
@@ -114,59 +168,198 @@ function ClientHubFaqsAdminPage() {
       if (res.success) {
         toast.success("FAQ saved.");
         setEditingFaq(null);
-        await loadFaqs(adminPassword);
+        await loadAll(adminPassword);
       } else {
         toast.error(res.error || "Failed to save FAQ.");
       }
     } finally {
-      setIsSaving(false);
+      setIsSavingFaq(false);
     }
   };
 
-  const handleToggleEnabled = async (faq: ClientHubFaqItem) => {
+  const handleToggleFaqEnabled = async (faq: ClientHubFaqItem) => {
     const res = await saveClientHubFaq({
       data: { adminPassword, faq: { ...faq, enabled: !faq.enabled } },
     });
     if (res.success) {
       toast.success(faq.enabled ? "FAQ hidden." : "FAQ enabled.");
-      await loadFaqs(adminPassword);
+      await loadAll(adminPassword);
     }
   };
 
-  const handleMove = async (index: number, dir: -1 | 1) => {
-    const targetIdx = index + dir;
-    if (targetIdx < 0 || targetIdx >= faqs.length) return;
-    const current = faqs[index];
-    const swap = faqs[targetIdx];
-    if (!current || !swap) return;
-
-    await Promise.all([
-      saveClientHubFaq({
-        data: {
-          adminPassword,
-          faq: { ...current, sort_order: targetIdx + 1 },
-        },
-      }),
-      saveClientHubFaq({
-        data: {
-          adminPassword,
-          faq: { ...swap, sort_order: index + 1 },
-        },
-      }),
-    ]);
-    await loadFaqs(adminPassword);
+  const handleToggleQuickAnswer = async (faq: ClientHubFaqItem) => {
+    const res = await saveClientHubFaq({
+      data: {
+        adminPassword,
+        faq: { ...faq, is_quick_answer: !faq.is_quick_answer },
+      },
+    });
+    if (res.success) {
+      toast.success(
+        !faq.is_quick_answer
+          ? "Added to Quick Answers."
+          : "Removed from Quick Answers.",
+      );
+      await loadAll(adminPassword);
+    }
   };
 
-  const handleDelete = async (faq: ClientHubFaqItem) => {
+  const handleMoveFaq = async (faq: ClientHubFaqItem, dir: -1 | 1) => {
+    const idx = faqs.findIndex((f) => f.id === faq.id);
+    const targetIdx = idx + dir;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= faqs.length) return;
+    const swap = faqs[targetIdx];
+    if (!swap) return;
+    await Promise.all([
+      saveClientHubFaq({
+        data: { adminPassword, faq: { ...faq, sort_order: targetIdx + 1 } },
+      }),
+      saveClientHubFaq({
+        data: { adminPassword, faq: { ...swap, sort_order: idx + 1 } },
+      }),
+    ]);
+    await loadAll(adminPassword);
+  };
+
+  const handleDeleteFaq = async (faq: ClientHubFaqItem) => {
     if (!window.confirm(`Delete "${faq.question}"?`)) return;
     const res = await deleteClientHubFaq({
       data: { adminPassword, id: faq.id },
     });
     if (res.success) {
       toast.success("FAQ deleted.");
-      await loadFaqs(adminPassword);
+      await loadAll(adminPassword);
     } else {
       toast.error(res.error || "Failed to delete FAQ.");
+    }
+  };
+
+  const handleRenameCategory = async () => {
+    if (!renamingCat || !renamingCat.newName.trim()) return;
+    const res = await renameClientHubCategory({
+      data: {
+        adminPassword,
+        oldName: renamingCat.oldName,
+        newName: renamingCat.newName.trim(),
+      },
+    });
+    if (res.success) {
+      toast.success("Category renamed.");
+      setRenamingCat(null);
+      await loadAll(adminPassword);
+    } else {
+      toast.error(res.error || "Failed to rename category.");
+    }
+  };
+
+  // Video handlers
+  const handleSaveVideo = async () => {
+    if (!editingVideo) return;
+    setIsSavingVideo(true);
+    try {
+      const res = await saveClientHubVideo({
+        data: { adminPassword, video: editingVideo },
+      });
+      if (res.success) {
+        toast.success("Video tutorial saved.");
+        setEditingVideo(null);
+        await loadAll(adminPassword);
+      } else {
+        toast.error(res.error || "Failed to save video.");
+      }
+    } finally {
+      setIsSavingVideo(false);
+    }
+  };
+
+  const handleToggleVideoEnabled = async (vid: ClientHubVideoItem) => {
+    const res = await saveClientHubVideo({
+      data: { adminPassword, video: { ...vid, enabled: !vid.enabled } },
+    });
+    if (res.success) {
+      toast.success(vid.enabled ? "Video hidden." : "Video enabled.");
+      await loadAll(adminPassword);
+    }
+  };
+
+  const handleMoveVideo = async (index: number, dir: -1 | 1) => {
+    const targetIdx = index + dir;
+    if (targetIdx < 0 || targetIdx >= videos.length) return;
+    const cur = videos[index];
+    const swap = videos[targetIdx];
+    if (!cur || !swap) return;
+    await Promise.all([
+      saveClientHubVideo({
+        data: { adminPassword, video: { ...cur, sort_order: targetIdx + 1 } },
+      }),
+      saveClientHubVideo({
+        data: { adminPassword, video: { ...swap, sort_order: index + 1 } },
+      }),
+    ]);
+    await loadAll(adminPassword);
+  };
+
+  const handleDeleteVideo = async (vid: ClientHubVideoItem) => {
+    if (!window.confirm(`Delete "${vid.title}"?`)) return;
+    const res = await deleteClientHubVideo({
+      data: { adminPassword, id: vid.id },
+    });
+    if (res.success) {
+      toast.success("Video deleted.");
+      await loadAll(adminPassword);
+    } else {
+      toast.error(res.error || "Failed to delete video.");
+    }
+  };
+
+  // Page settings & graphic upload
+  const handleSaveSettings = async () => {
+    setIsSavingSettings(true);
+    try {
+      const res = await saveClientHubResourceSettings({
+        data: { adminPassword, settings },
+      });
+      if (res.success) {
+        toast.success("Page content and graphics saved.");
+      } else {
+        toast.error(res.error || "Failed to save page settings.");
+      }
+    } finally {
+      setIsSavingSettings(false);
+    }
+  };
+
+  const handleUploadJourneyGraphic = async (file: File) => {
+    setIsUploadingGraphic(true);
+    try {
+      const base64Data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result || "");
+          resolve(result.includes(",") ? result.split(",")[1] || "" : result);
+        };
+        reader.onerror = () => reject(new Error("Failed to read file"));
+        reader.readAsDataURL(file);
+      });
+
+      const res = await uploadCmsImage({
+        data: {
+          fileName: file.name,
+          contentType: file.type || "image/png",
+          base64Data,
+          adminPassword,
+        },
+      });
+      if (res.success && res.url) {
+        setSettings((prev) => ({ ...prev, journeyImageUrl: res.url }));
+        toast.success("Journey graphic uploaded! Click Save Page Content.");
+      } else {
+        toast.error(res.error || "Failed to upload image.");
+      }
+    } catch {
+      toast.error("Failed to upload image.");
+    } finally {
+      setIsUploadingGraphic(false);
     }
   };
 
@@ -182,17 +375,17 @@ function ClientHubFaqsAdminPage() {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col">
         <Header />
-        <main className="flex-1 flex items-center justify-center px-4 py-24">
+        <main className="flex-1 flex items-center justify-center px-4 py-28">
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
             <div className="flex items-center gap-3 text-[#375896]">
               <Lock className="size-6" />
               <h1 className="text-xl font-bold text-slate-900">
-                Client Hub FAQs CMS
+                Client Hub Resources CMS
               </h1>
             </div>
             <p className="mt-2 text-sm text-slate-600">
-              Sign in with your SMG admin password to add, edit, or reorder Client Hub
-              FAQ questions and video tutorial links.
+              Sign in with your SMG admin password to manage FAQs, categories, video
+              tutorials, and page content.
             </p>
             <form onSubmit={handleLogin} className="mt-6 space-y-4">
               <div>
@@ -229,15 +422,15 @@ function ClientHubFaqsAdminPage() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <Header />
-      <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 pt-28 pb-16">
+      <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 pt-28 pb-16">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-6">
           <div>
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#375896]">
               <ShieldCheck className="size-4" />
-              <span>Client Hub Portal CMS</span>
+              <span>Client Hub Resource Center CMS</span>
             </div>
             <h1 className="mt-1 text-2xl sm:text-3xl font-bold text-slate-900">
-              Client Hub FAQs &amp; Video Tutorials
+              Manage FAQs, Categories, Videos &amp; Page Graphics
             </h1>
           </div>
 
@@ -258,24 +451,6 @@ function ClientHubFaqsAdminPage() {
               View Live Page
               <ExternalLink className="size-3.5" />
             </a>
-            <Button
-              onClick={() =>
-                setEditingFaq({
-                  id: `faq-${Date.now()}`,
-                  sort_order: faqs.length + 1,
-                  category: "Getting Started",
-                  question: "",
-                  summary: "",
-                  video_url: "",
-                  duration_label: "",
-                  enabled: true,
-                })
-              }
-              className="bg-[#375896] hover:bg-[#2c477a]"
-            >
-              <Plus className="size-4 mr-1.5" />
-              Add FAQ
-            </Button>
           </div>
         </div>
 
@@ -287,166 +462,759 @@ function ClientHubFaqsAdminPage() {
               <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-xs">
                 supabase/migrations/create_client_hub_faqs_table.sql
               </code>{" "}
-              in Supabase SQL Editor to persist FAQs in PostgreSQL.
+              in Supabase SQL Editor to persist FAQs, videos, and page settings in
+              PostgreSQL.
             </div>
           </div>
         )}
 
-        {editingFaq && (
-          <div className="mt-6 rounded-xl border border-[#375896] bg-white p-6 shadow-sm space-y-4">
-            <h2 className="text-base font-bold text-slate-900">
-              {editingFaq.question ? "Edit FAQ" : "Add New FAQ"}
-            </h2>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label>Category</Label>
-                <Input
-                  placeholder="e.g. Getting Started, Documents & Files"
-                  value={editingFaq.category}
-                  onChange={(e) =>
-                    setEditingFaq({ ...editingFaq, category: e.target.value })
-                  }
-                />
+        {/* Navigation Tabs */}
+        <div className="mt-6 flex flex-wrap gap-2 border-b border-slate-200 pb-4">
+          <button
+            type="button"
+            onClick={() => setActiveTab("faqs")}
+            className={cn(
+              "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors",
+              activeTab === "faqs"
+                ? "bg-[#375896] text-white"
+                : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100",
+            )}
+          >
+            <HelpCircle className="size-4" />
+            FAQs ({faqs.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("categories")}
+            className={cn(
+              "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors",
+              activeTab === "categories"
+                ? "bg-[#375896] text-white"
+                : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100",
+            )}
+          >
+            <FolderEdit className="size-4" />
+            Categories ({categoryStats.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("videos")}
+            className={cn(
+              "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors",
+              activeTab === "videos"
+                ? "bg-[#375896] text-white"
+                : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100",
+            )}
+          >
+            <Video className="size-4" />
+            Video Tutorials ({videos.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("page")}
+            className={cn(
+              "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors",
+              activeTab === "page"
+                ? "bg-[#375896] text-white"
+                : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100",
+            )}
+          >
+            <FileText className="size-4" />
+            Page Content &amp; Graphics
+          </button>
+        </div>
+
+        {/* TAB 1: FAQs */}
+        {activeTab === "faqs" && (
+          <div className="mt-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <Label htmlFor="faq-cat-filter">Filter by Category:</Label>
+                <select
+                  id="faq-cat-filter"
+                  value={faqCategoryFilter}
+                  onChange={(e) => setFaqCategoryFilter(e.target.value)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                >
+                  <option value="All">All Categories ({faqs.length})</option>
+                  {categoryStats.map(([cat, count]) => (
+                    <option key={cat} value={cat}>
+                      {cat} ({count})
+                    </option>
+                  ))}
+                </select>
               </div>
-              <div>
-                <Label>Video Duration (optional)</Label>
-                <Input
-                  placeholder="e.g. 2 min"
-                  value={editingFaq.duration_label}
-                  onChange={(e) =>
-                    setEditingFaq({ ...editingFaq, duration_label: e.target.value })
-                  }
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <Label>Question</Label>
-                <Input
-                  placeholder="e.g. How do I upload tax documents to the Client Hub?"
-                  value={editingFaq.question}
-                  onChange={(e) =>
-                    setEditingFaq({ ...editingFaq, question: e.target.value })
-                  }
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <Label>Video Tutorial URL (YouTube, Vimeo, Loom, or MP4)</Label>
-                <Input
-                  placeholder="https://www.youtube.com/watch?v=... or https://www.loom.com/share/..."
-                  value={editingFaq.video_url}
-                  onChange={(e) =>
-                    setEditingFaq({ ...editingFaq, video_url: e.target.value })
-                  }
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <Label>Short Text Summary (optional)</Label>
-                <textarea
-                  rows={3}
-                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  placeholder="Brief written steps shown above the video..."
-                  value={editingFaq.summary}
-                  onChange={(e) =>
-                    setEditingFaq({ ...editingFaq, summary: e.target.value })
-                  }
-                />
-              </div>
-            </div>
-            <div className="flex gap-2">
+
               <Button
-                onClick={handleSave}
-                disabled={isSaving}
+                onClick={() =>
+                  setEditingFaq({
+                    id: `faq-${Date.now()}`,
+                    sort_order: faqs.length + 1,
+                    category:
+                      faqCategoryFilter !== "All"
+                        ? faqCategoryFilter
+                        : categoryStats[0]?.[0] || "01 / Getting started & access",
+                    question: "",
+                    summary: "",
+                    video_url: "",
+                    duration_label: "",
+                    is_quick_answer: false,
+                    enabled: true,
+                  })
+                }
                 className="bg-[#375896] hover:bg-[#2c477a]"
               >
-                {isSaving ? (
-                  <Loader2 className="size-4 mr-1.5 animate-spin" />
-                ) : (
-                  <Save className="size-4 mr-1.5" />
-                )}
-                Save FAQ
+                <Plus className="size-4 mr-1.5" />
+                Add FAQ
               </Button>
-              <Button variant="outline" onClick={() => setEditingFaq(null)}>
-                Cancel
-              </Button>
+            </div>
+
+            {editingFaq && (
+              <div className="rounded-xl border border-[#375896] bg-white p-6 shadow-sm space-y-4">
+                <h2 className="text-base font-bold text-slate-900">
+                  {editingFaq.question ? "Edit FAQ" : "Add New FAQ"}
+                </h2>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label>Category</Label>
+                    <Input
+                      list="faq-categories-datalist"
+                      value={editingFaq.category}
+                      onChange={(e) =>
+                        setEditingFaq({ ...editingFaq, category: e.target.value })
+                      }
+                    />
+                    <datalist id="faq-categories-datalist">
+                      {categoryStats.map(([cat]) => (
+                        <option key={cat} value={cat} />
+                      ))}
+                    </datalist>
+                  </div>
+                  <div>
+                    <Label>Video Duration (optional)</Label>
+                    <Input
+                      placeholder="e.g. 2 min"
+                      value={editingFaq.duration_label}
+                      onChange={(e) =>
+                        setEditingFaq({
+                          ...editingFaq,
+                          duration_label: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label>Question</Label>
+                    <Input
+                      value={editingFaq.question}
+                      onChange={(e) =>
+                        setEditingFaq({ ...editingFaq, question: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label>Answer</Label>
+                    <textarea
+                      rows={3}
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                      value={editingFaq.summary}
+                      onChange={(e) =>
+                        setEditingFaq({ ...editingFaq, summary: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label>Linked Video Tutorial URL (optional — YouTube, Vimeo, Loom, MP4)</Label>
+                    <Input
+                      placeholder="https://..."
+                      value={editingFaq.video_url}
+                      onChange={(e) =>
+                        setEditingFaq({ ...editingFaq, video_url: e.target.value })
+                      }
+                    />
+                  </div>
+                  <label className="sm:col-span-2 flex items-center gap-2.5 text-sm font-medium text-slate-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(editingFaq.is_quick_answer)}
+                      onChange={(e) =>
+                        setEditingFaq({
+                          ...editingFaq,
+                          is_quick_answer: e.target.checked,
+                        })
+                      }
+                      className="size-4 accent-[#375896]"
+                    />
+                    <span>Highlight in Quick Answers section</span>
+                  </label>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={handleSaveFaq}
+                    disabled={isSavingFaq}
+                    className="bg-[#375896] hover:bg-[#2c477a]"
+                  >
+                    {isSavingFaq ? (
+                      <Loader2 className="size-4 mr-1.5 animate-spin" />
+                    ) : (
+                      <Save className="size-4 mr-1.5" />
+                    )}
+                    Save FAQ
+                  </Button>
+                  <Button variant="outline" onClick={() => setEditingFaq(null)}>
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2.5">
+              {filteredFaqs.map((faq) => (
+                <div
+                  key={faq.id}
+                  className={cn(
+                    "rounded-xl border bg-white p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3",
+                    faq.enabled ? "border-slate-200" : "border-slate-200 opacity-60",
+                  )}
+                >
+                  <div className="flex-1">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                      <span className="rounded-full bg-[#375896]/10 px-2.5 py-0.5 font-bold text-[#375896]">
+                        {faq.category}
+                      </span>
+                      {faq.is_quick_answer && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-bold text-amber-800">
+                          <Zap className="size-3" />
+                          Quick Answer
+                        </span>
+                      )}
+                      {faq.video_url && (
+                        <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                          <PlayCircle className="size-3.5" />
+                          Video linked
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mt-1.5 text-sm font-bold text-slate-900">
+                      {faq.question}
+                    </h3>
+                    {faq.summary && (
+                      <p className="mt-0.5 text-xs text-slate-600 line-clamp-2">
+                        {faq.summary}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleMoveFaq(faq, -1)}
+                      className="rounded p-1.5 text-slate-500 hover:bg-slate-100"
+                      aria-label="Move up"
+                    >
+                      <ChevronUp className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleMoveFaq(faq, 1)}
+                      className="rounded p-1.5 text-slate-500 hover:bg-slate-100"
+                      aria-label="Move down"
+                    >
+                      <ChevronDown className="size-4" />
+                    </button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleToggleQuickAnswer(faq)}
+                    >
+                      {faq.is_quick_answer ? "Unpin Quick" : "Pin Quick"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleToggleFaqEnabled(faq)}
+                    >
+                      {faq.enabled ? "Hide" : "Show"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setEditingFaq({ ...faq })}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-rose-600"
+                      onClick={() => handleDeleteFaq(faq)}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}
 
-        <div className="mt-6 space-y-3">
-          {faqs.map((faq, idx) => (
-            <div
-              key={faq.id}
-              className={cn(
-                "rounded-xl border bg-white p-5 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4",
-                faq.enabled ? "border-slate-200" : "border-slate-200 opacity-60",
-              )}
-            >
-              <div className="flex-1">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="rounded-full bg-[#375896]/10 px-2.5 py-0.5 font-bold text-[#375896]">
-                    {faq.category}
-                  </span>
-                  {faq.video_url ? (
-                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
-                      <PlayCircle className="size-3.5" />
-                      Video linked
-                    </span>
-                  ) : (
-                    <span className="text-slate-400">No video yet</span>
-                  )}
-                </div>
-                <h3 className="mt-1.5 font-bold text-slate-900">{faq.question}</h3>
-                {faq.summary && (
-                  <p className="mt-1 text-xs text-slate-600 line-clamp-2">
-                    {faq.summary}
-                  </p>
+        {/* TAB 2: CATEGORIES */}
+        {activeTab === "categories" && (
+          <div className="mt-6 space-y-4 max-w-3xl">
+            <p className="text-sm text-slate-600">
+              Rename any category below to update all FAQs assigned to it, or create a
+              new category directly when adding/editing an FAQ.
+            </p>
+            {categoryStats.map(([cat, count]) => (
+              <div
+                key={cat}
+                className="rounded-xl border border-slate-200 bg-white p-4 flex flex-wrap items-center justify-between gap-3"
+              >
+                {renamingCat?.oldName === cat ? (
+                  <div className="flex flex-1 items-center gap-2">
+                    <Input
+                      value={renamingCat.newName}
+                      onChange={(e) =>
+                        setRenamingCat({ ...renamingCat, newName: e.target.value })
+                      }
+                    />
+                    <Button
+                      size="sm"
+                      onClick={handleRenameCategory}
+                      className="bg-[#375896] hover:bg-[#2c477a]"
+                    >
+                      Save
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setRenamingCat(null)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    <div>
+                      <p className="font-bold text-slate-900">{cat}</p>
+                      <p className="text-xs text-slate-500">{count} questions</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setRenamingCat({ oldName: cat, newName: cat })}
+                    >
+                      Rename Category
+                    </Button>
+                  </>
                 )}
               </div>
+            ))}
+          </div>
+        )}
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleMove(idx, -1)}
-                  disabled={idx === 0}
-                  className="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30"
-                  aria-label="Move up"
+        {/* TAB 3: DEDICATED VIDEO TUTORIALS */}
+        {activeTab === "videos" && (
+          <div className="mt-6 space-y-5">
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-slate-600">
+                Manage the dedicated Video Tutorials library displayed above the FAQs.
+              </p>
+              <Button
+                onClick={() =>
+                  setEditingVideo({
+                    id: `vid-${Date.now()}`,
+                    sort_order: videos.length + 1,
+                    title: "",
+                    status: "Planned",
+                    coverage: "",
+                    video_url: "",
+                    duration_label: "1–3 min",
+                    enabled: true,
+                  })
+                }
+                className="bg-[#375896] hover:bg-[#2c477a]"
+              >
+                <Plus className="size-4 mr-1.5" />
+                Add Video Tutorial
+              </Button>
+            </div>
+
+            {editingVideo && (
+              <div className="rounded-xl border border-[#375896] bg-white p-6 shadow-sm space-y-4">
+                <h2 className="text-base font-bold text-slate-900">
+                  {editingVideo.title ? "Edit Video Tutorial" : "Add Video Tutorial"}
+                </h2>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="sm:col-span-2">
+                    <Label>Video Title</Label>
+                    <Input
+                      value={editingVideo.title}
+                      onChange={(e) =>
+                        setEditingVideo({ ...editingVideo, title: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <Label>Duration Label</Label>
+                    <Input
+                      placeholder="e.g. 2 min"
+                      value={editingVideo.duration_label}
+                      onChange={(e) =>
+                        setEditingVideo({
+                          ...editingVideo,
+                          duration_label: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <Label>Coverage / Subtitle</Label>
+                    <Input
+                      placeholder="e.g. Invitation and email verification"
+                      value={editingVideo.coverage}
+                      onChange={(e) =>
+                        setEditingVideo({ ...editingVideo, coverage: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label>Video URL (YouTube, Vimeo, Loom, or MP4)</Label>
+                    <Input
+                      placeholder="https://..."
+                      value={editingVideo.video_url}
+                      onChange={(e) =>
+                        setEditingVideo({ ...editingVideo, video_url: e.target.value })
+                      }
+                    />
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={handleSaveVideo}
+                    disabled={isSavingVideo}
+                    className="bg-[#375896] hover:bg-[#2c477a]"
+                  >
+                    {isSavingVideo ? (
+                      <Loader2 className="size-4 mr-1.5 animate-spin" />
+                    ) : (
+                      <Save className="size-4 mr-1.5" />
+                    )}
+                    Save Video
+                  </Button>
+                  <Button variant="outline" onClick={() => setEditingVideo(null)}>
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2.5">
+              {videos.map((vid, idx) => (
+                <div
+                  key={vid.id}
+                  className={cn(
+                    "rounded-xl border bg-white p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3",
+                    vid.enabled ? "border-slate-200" : "border-slate-200 opacity-60",
+                  )}
                 >
-                  <ChevronUp className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleMove(idx, 1)}
-                  disabled={idx === faqs.length - 1}
-                  className="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30"
-                  aria-label="Move down"
-                >
-                  <ChevronDown className="size-4" />
-                </button>
+                  <div>
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="text-slate-500 font-semibold">
+                        {vid.duration_label}
+                      </span>
+                      {vid.video_url ? (
+                        <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
+                          <PlayCircle className="size-3.5" />
+                          Video linked
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">No video URL yet</span>
+                      )}
+                    </div>
+                    <h3 className="mt-1 text-sm font-bold text-slate-900">
+                      {vid.title}
+                    </h3>
+                    {vid.coverage && (
+                      <p className="text-xs text-slate-600">{vid.coverage}</p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleMoveVideo(idx, -1)}
+                      disabled={idx === 0}
+                      className="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+                    >
+                      <ChevronUp className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleMoveVideo(idx, 1)}
+                      disabled={idx === videos.length - 1}
+                      className="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+                    >
+                      <ChevronDown className="size-4" />
+                    </button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleToggleVideoEnabled(vid)}
+                    >
+                      {vid.enabled ? "Hide" : "Show"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setEditingVideo({ ...vid })}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-rose-600"
+                      onClick={() => handleDeleteVideo(vid)}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: PAGE CONTENT & GRAPHICS */}
+        {activeTab === "page" && (
+          <div className="mt-6 max-w-4xl space-y-6">
+            <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+                <h2 className="text-lg font-bold text-slate-900">
+                  Page Copy &amp; Tax Engagement Journey Graphic
+                </h2>
                 <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleToggleEnabled(faq)}
+                  onClick={handleSaveSettings}
+                  disabled={isSavingSettings}
+                  className="bg-[#375896] hover:bg-[#2c477a]"
                 >
-                  {faq.enabled ? "Disable" : "Enable"}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setEditingFaq({ ...faq })}
-                >
-                  Edit
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-rose-600"
-                  onClick={() => handleDelete(faq)}
-                >
-                  <Trash2 className="size-3.5" />
+                  {isSavingSettings ? (
+                    <Loader2 className="size-4 mr-1.5 animate-spin" />
+                  ) : (
+                    <Save className="size-4 mr-1.5" />
+                  )}
+                  Save Page Content
                 </Button>
               </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <Label>Hero Eyebrow</Label>
+                  <Input
+                    value={settings.heroEyebrow}
+                    onChange={(e) =>
+                      setSettings({ ...settings, heroEyebrow: e.target.value })
+                    }
+                  />
+                </div>
+                <div>
+                  <Label>Hero Title</Label>
+                  <Input
+                    value={settings.heroTitle}
+                    onChange={(e) =>
+                      setSettings({ ...settings, heroTitle: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <Label>Hero Description</Label>
+                  <textarea
+                    rows={2}
+                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    value={settings.heroDescription}
+                    onChange={(e) =>
+                      setSettings({ ...settings, heroDescription: e.target.value })
+                    }
+                  />
+                </div>
+
+                <div>
+                  <Label>Welcome Eyebrow</Label>
+                  <Input
+                    value={settings.welcomeEyebrow}
+                    onChange={(e) =>
+                      setSettings({ ...settings, welcomeEyebrow: e.target.value })
+                    }
+                  />
+                </div>
+                <div>
+                  <Label>Welcome Heading</Label>
+                  <Input
+                    value={settings.welcomeTitle}
+                    onChange={(e) =>
+                      setSettings({ ...settings, welcomeTitle: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <Label>Welcome Paragraphs (separate paragraphs with a blank line)</Label>
+                  <textarea
+                    rows={4}
+                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    value={settings.welcomeParagraphs.join("\n\n")}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        welcomeParagraphs: e.target.value
+                          .split(/\n\n+/)
+                          .filter(Boolean),
+                      })
+                    }
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <Label>Welcome Closing Line</Label>
+                  <Input
+                    value={settings.welcomeClosing}
+                    onChange={(e) =>
+                      setSettings({ ...settings, welcomeClosing: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+
+              {/* Tax Engagement Journey Graphic */}
+              <div className="border-t border-slate-200 pt-5 space-y-4">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-[#375896]">
+                  Tax Engagement Journey Section &amp; Graphic
+                </h3>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label>Section Title</Label>
+                    <Input
+                      value={settings.journeyTitle}
+                      onChange={(e) =>
+                        setSettings({ ...settings, journeyTitle: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <Label>Section Subtitle</Label>
+                    <Input
+                      value={settings.journeySubtitle}
+                      onChange={(e) =>
+                        setSettings({ ...settings, journeySubtitle: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label>
+                      Journey Graphic Image URL (leave blank to show the 9-step numbered
+                      visual)
+                    </Label>
+                    <div className="mt-1 flex flex-col sm:flex-row gap-2">
+                      <Input
+                        placeholder="https://... or upload graphic"
+                        value={settings.journeyImageUrl}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            journeyImageUrl: e.target.value,
+                          })
+                        }
+                      />
+                      <label className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                        {isUploadingGraphic ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="size-3.5" />
+                        )}
+                        <span>
+                          {isUploadingGraphic ? "Uploading..." : "Upload Graphic"}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          disabled={isUploadingGraphic}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleUploadJourneyGraphic(f);
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Support Section */}
+              <div className="border-t border-slate-200 pt-5 space-y-4">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-[#375896]">
+                  Contact &amp; Support Section
+                </h3>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label>Support Eyebrow</Label>
+                    <Input
+                      value={settings.supportEyebrow}
+                      onChange={(e) =>
+                        setSettings({ ...settings, supportEyebrow: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <Label>Support Title</Label>
+                    <Input
+                      value={settings.supportTitle}
+                      onChange={(e) =>
+                        setSettings({ ...settings, supportTitle: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label>Support Description</Label>
+                    <Input
+                      value={settings.supportDescription}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          supportDescription: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <Label>Button Text</Label>
+                    <Input
+                      value={settings.supportButtonText}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          supportButtonText: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <Label>Button Route / URL</Label>
+                    <Input
+                      value={settings.supportButtonUrl}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          supportButtonUrl: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
             </div>
-          ))}
-        </div>
+          </div>
+        )}
       </main>
       <Footer />
     </div>

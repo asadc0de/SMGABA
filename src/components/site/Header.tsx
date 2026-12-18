@@ -343,7 +343,7 @@ export function Header({ settings, headerContent }: { settings?: CmsSiteSettings
           )}
         >
           <HelpCircle className="size-3.5 text-blue-200 shrink-0" aria-hidden="true" />
-          <span>FAQs</span>
+          <span>Client Hub Resources</span>
         </a>
         <a
           href="https://cc.cchaxcess.com/#/firm/KhOvqn"
@@ -775,7 +775,7 @@ export function Header({ settings, headerContent }: { settings?: CmsSiteSettings
               className="flex w-full items-center justify-center gap-2 rounded-full border border-white/20 bg-white/5 py-2.5 text-xs font-bold uppercase tracking-wider text-blue-100 hover:bg-white/15 hover:text-white"
             >
               <HelpCircle className="size-3.5 text-blue-300" aria-hidden="true" />
-              <span>Client Hub FAQs</span>
+              <span>Client Hub Resources</span>
             </a>
             <a
               href="https://cc.cchaxcess.com/#/firm/KhOvqn"
