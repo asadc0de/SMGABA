@@ -438,7 +438,7 @@ export const saveClientHubVideo = createServerFn({ method: "POST" })
       status: String(v.status || "Planned").trim(),
       coverage: String(v.coverage || "").trim(),
       video_url: String(v.video_url || "").trim(),
-      duration_label: String(v.duration_label || "1–3 min").trim(),
+      duration_label: String(v.duration_label || "").trim(),
       enabled: Boolean(v.enabled),
     };
 

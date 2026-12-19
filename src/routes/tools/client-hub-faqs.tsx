@@ -829,7 +829,7 @@ function ClientHubResourcesAdminPage() {
                     status: "Planned",
                     coverage: "",
                     video_url: "",
-                    duration_label: "1–3 min",
+                    duration_label: "",
                     enabled: true,
                   })
                 }
@@ -856,9 +856,9 @@ function ClientHubResourcesAdminPage() {
                     />
                   </div>
                   <div>
-                    <Label>Duration Label</Label>
+                    <Label>Duration Label (optional)</Label>
                     <Input
-                      placeholder="e.g. 2 min"
+                      placeholder="Leave blank to hide duration"
                       value={editingVideo.duration_label}
                       onChange={(e) =>
                         setEditingVideo({
@@ -920,9 +920,11 @@ function ClientHubResourcesAdminPage() {
                 >
                   <div>
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="text-slate-500 font-semibold">
-                        {vid.duration_label}
-                      </span>
+                      {vid.duration_label && (
+                        <span className="text-slate-500 font-semibold">
+                          {vid.duration_label}
+                        </span>
+                      )}
                       {vid.video_url ? (
                         <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
                           <PlayCircle className="size-3.5" />
@@ -1084,7 +1086,34 @@ function ClientHubResourcesAdminPage() {
                 </div>
               </div>
 
-              {/* Tax Engagement Journey Graphic */}
+              {/* Quick Answers Section */}
+              <div className="border-t border-slate-200 pt-5 space-y-4">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-[#375896]">
+                  Quick Answers Section
+                </h3>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label>Section Title</Label>
+                    <Input
+                      value={settings.quickAnswersTitle}
+                      onChange={(e) =>
+                        setSettings({ ...settings, quickAnswersTitle: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <Label>Section Subtitle</Label>
+                    <Input
+                      value={settings.quickAnswersSubtitle}
+                      onChange={(e) =>
+                        setSettings({ ...settings, quickAnswersSubtitle: e.target.value })
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Tax Engagement Journey Graphic & Steps */}
               <div className="border-t border-slate-200 pt-5 space-y-4">
                 <h3 className="text-sm font-bold uppercase tracking-wider text-[#375896]">
                   Tax Engagement Journey Section &amp; Graphic
@@ -1110,8 +1139,7 @@ function ClientHubResourcesAdminPage() {
                   </div>
                   <div className="sm:col-span-2">
                     <Label>
-                      Journey Graphic Image URL (leave blank to show the 9-step numbered
-                      visual)
+                      Journey Graphic Image URL (leave blank to show the numbered step boxes below)
                     </Label>
                     <div className="mt-1 flex flex-col sm:flex-row gap-2">
                       <Input
@@ -1146,6 +1174,150 @@ function ClientHubResourcesAdminPage() {
                         />
                       </label>
                     </div>
+                  </div>
+                </div>
+
+                {/* Editable 9 Journey Steps */}
+                <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <Label className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                        Journey Step Boxes ({settings.journeySteps.length})
+                      </Label>
+                      <p className="text-xs text-slate-500">
+                        Edit the wording for each numbered box shown when no custom graphic is uploaded.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        setSettings({
+                          ...settings,
+                          journeySteps: [...settings.journeySteps, "New step"],
+                        })
+                      }
+                    >
+                      <Plus className="size-3.5 mr-1" />
+                      Add Step
+                    </Button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {settings.journeySteps.map((step, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#375896] text-xs font-bold text-white">
+                          {idx + 1}
+                        </span>
+                        <Input
+                          value={step}
+                          onChange={(e) => {
+                            const next = [...settings.journeySteps];
+                            next[idx] = e.target.value;
+                            setSettings({ ...settings, journeySteps: next });
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (idx === 0) return;
+                            const next = [...settings.journeySteps];
+                            [next[idx - 1], next[idx]] = [next[idx]!, next[idx - 1]!];
+                            setSettings({ ...settings, journeySteps: next });
+                          }}
+                          disabled={idx === 0}
+                          className="rounded p-1.5 text-slate-500 hover:bg-slate-200 disabled:opacity-30"
+                          aria-label="Move step up"
+                        >
+                          <ChevronUp className="size-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (idx === settings.journeySteps.length - 1) return;
+                            const next = [...settings.journeySteps];
+                            [next[idx], next[idx + 1]] = [next[idx + 1]!, next[idx]!];
+                            setSettings({ ...settings, journeySteps: next });
+                          }}
+                          disabled={idx === settings.journeySteps.length - 1}
+                          className="rounded p-1.5 text-slate-500 hover:bg-slate-200 disabled:opacity-30"
+                          aria-label="Move step down"
+                        >
+                          <ChevronDown className="size-4" />
+                        </button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="text-rose-600 px-2"
+                          onClick={() =>
+                            setSettings({
+                              ...settings,
+                              journeySteps: settings.journeySteps.filter(
+                                (_, i) => i !== idx,
+                              ),
+                            })
+                          }
+                        >
+                          <Trash2 className="size-3.5" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Video Tutorials Section Headings */}
+              <div className="border-t border-slate-200 pt-5 space-y-4">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-[#375896]">
+                  Video Tutorials Section Headings
+                </h3>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label>Section Title</Label>
+                    <Input
+                      value={settings.videosTitle}
+                      onChange={(e) =>
+                        setSettings({ ...settings, videosTitle: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <Label>Section Subtitle</Label>
+                    <Input
+                      value={settings.videosSubtitle}
+                      onChange={(e) =>
+                        setSettings({ ...settings, videosSubtitle: e.target.value })
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* FAQs Section Headings */}
+              <div className="border-t border-slate-200 pt-5 space-y-4">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-[#375896]">
+                  FAQs Section Headings
+                </h3>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label>Section Title</Label>
+                    <Input
+                      value={settings.faqsTitle}
+                      onChange={(e) =>
+                        setSettings({ ...settings, faqsTitle: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <Label>Section Subtitle</Label>
+                    <Input
+                      value={settings.faqsSubtitle}
+                      onChange={(e) =>
+                        setSettings({ ...settings, faqsSubtitle: e.target.value })
+                      }
+                    />
                   </div>
                 </div>
               </div>

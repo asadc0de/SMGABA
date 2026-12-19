@@ -374,10 +374,14 @@ function ClientHubResourcesPage() {
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2 text-[11px]">
-                        <span className="inline-flex items-center gap-1 font-semibold text-slate-500">
-                          <Clock className="size-3" aria-hidden="true" />
-                          {vid.duration_label || "1–3 min"}
-                        </span>
+                        {vid.duration_label ? (
+                          <span className="inline-flex items-center gap-1 font-semibold text-slate-500">
+                            <Clock className="size-3" aria-hidden="true" />
+                            {vid.duration_label}
+                          </span>
+                        ) : (
+                          <span />
+                        )}
                         <span
                           className={cn(
                             "rounded-full px-2 py-0.5 font-bold uppercase",
@@ -443,7 +447,7 @@ function ClientHubResourcesPage() {
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
                 <Input
                   type="text"
-                  placeholder="Search all 63 questions..."
+                  placeholder="Search frequently asked questions..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-10 rounded-full border-slate-300 bg-slate-50 text-sm"
