@@ -87,6 +87,22 @@ function resolveVideoEmbed(rawUrl: string): {
     };
   }
 
+  // Google Drive share links block /view in iframes; use /preview instead
+  const driveFileMatch = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (driveFileMatch?.[1]) {
+    return {
+      type: "iframe",
+      src: `https://drive.google.com/file/d/${driveFileMatch[1]}/preview`,
+    };
+  }
+  const driveOpenMatch = url.match(/drive\.google\.com\/(?:open|uc)\?[^#]*id=([a-zA-Z0-9_-]+)/);
+  if (driveOpenMatch?.[1]) {
+    return {
+      type: "iframe",
+      src: `https://drive.google.com/file/d/${driveOpenMatch[1]}/preview`,
+    };
+  }
+
   return { type: "iframe", src: url };
 }
 

@@ -11,6 +11,11 @@ import {
   LayoutDashboard,
   ChevronUp,
   ChevronDown,
+  ChevronsUp,
+  ChevronsDown,
+  GripVertical,
+  ArrowUpDown,
+  X,
   Loader2,
   ShieldCheck,
   AlertCircle,
@@ -79,6 +84,12 @@ function ClientHubResourcesAdminPage() {
   const [faqCategoryFilter, setFaqCategoryFilter] = useState("All");
   const [editingFaq, setEditingFaq] = useState<ClientHubFaqItem | null>(null);
   const [isSavingFaq, setIsSavingFaq] = useState(false);
+  const [isReorderingFaq, setIsReorderingFaq] = useState(false);
+  const [isReorderMode, setIsReorderMode] = useState(false);
+  const [reorderDraft, setReorderDraft] = useState<ClientHubFaqItem[]>([]);
+  const [draggedFaqId, setDraggedFaqId] = useState<string | null>(null);
+  const [dragOverFaqId, setDragOverFaqId] = useState<string | null>(null);
+  const [isSavingReorder, setIsSavingReorder] = useState(false);
 
   // Categories tab state
   const [renamingCat, setRenamingCat] = useState<{ oldName: string; newName: string } | null>(null);
@@ -205,20 +216,142 @@ function ClientHubResourcesAdminPage() {
   };
 
   const handleMoveFaq = async (faq: ClientHubFaqItem, dir: -1 | 1) => {
-    const idx = faqs.findIndex((f) => f.id === faq.id);
-    const targetIdx = idx + dir;
-    if (idx < 0 || targetIdx < 0 || targetIdx >= faqs.length) return;
-    const swap = faqs[targetIdx];
+    if (isReorderingFaq) return;
+    // Operate on the visible (filtered) list so arrows always move the row
+    // past the adjacent question shown on screen.
+    const visibleIdx = filteredFaqs.findIndex((f) => f.id === faq.id);
+    const targetVisibleIdx = visibleIdx + dir;
+    if (
+      visibleIdx < 0 ||
+      targetVisibleIdx < 0 ||
+      targetVisibleIdx >= filteredFaqs.length
+    ) {
+      return;
+    }
+    const swap = filteredFaqs[targetVisibleIdx];
     if (!swap) return;
-    await Promise.all([
-      saveClientHubFaq({
-        data: { adminPassword, faq: { ...faq, sort_order: targetIdx + 1 } },
-      }),
-      saveClientHubFaq({
-        data: { adminPassword, faq: { ...swap, sort_order: idx + 1 } },
-      }),
-    ]);
-    await loadAll(adminPassword);
+
+    const fullIdx = faqs.findIndex((f) => f.id === faq.id);
+    const swapFullIdx = faqs.findIndex((f) => f.id === swap.id);
+    if (fullIdx < 0 || swapFullIdx < 0) return;
+
+    setIsReorderingFaq(true);
+    try {
+      // Swap positions in the full list and assign clean sequential sort_order
+      // values for any rows whose sort_order changed (also fixes existing gaps/duplicates).
+      const next = [...faqs];
+      const movedItem = next[fullIdx]!;
+      const swappedItem = next[swapFullIdx]!;
+      next[fullIdx] = swappedItem;
+      next[swapFullIdx] = movedItem;
+
+      const renumbered = next.map((item, i) => ({
+        ...item,
+        sort_order: i + 1,
+      }));
+      const changed = renumbered.filter(
+        (item, i) => item.sort_order !== faqs[i]?.sort_order || item.id !== faqs[i]?.id,
+      );
+
+      setFaqs(renumbered);
+      const results = await Promise.all(
+        changed.map((item) =>
+          saveClientHubFaq({
+            data: { adminPassword, faq: item },
+          }),
+        ),
+      );
+      if (results.some((r) => !r.success)) {
+        toast.error("Failed to save new FAQ order.");
+      }
+      await loadAll(adminPassword);
+    } finally {
+      setIsReorderingFaq(false);
+    }
+  };
+
+  const hasReorderChanges = useMemo(() => {
+    if (!isReorderMode || reorderDraft.length !== filteredFaqs.length) return false;
+    return reorderDraft.some((item, i) => item.id !== filteredFaqs[i]?.id);
+  }, [isReorderMode, reorderDraft, filteredFaqs]);
+
+  const enterReorderMode = () => {
+    setEditingFaq(null);
+    setReorderDraft([...filteredFaqs]);
+    setDraggedFaqId(null);
+    setDragOverFaqId(null);
+    setIsReorderMode(true);
+  };
+
+  const cancelReorderMode = () => {
+    setIsReorderMode(false);
+    setReorderDraft([]);
+    setDraggedFaqId(null);
+    setDragOverFaqId(null);
+  };
+
+  const moveDraftItem = (fromIdx: number, toIdx: number) => {
+    if (
+      fromIdx < 0 ||
+      toIdx < 0 ||
+      fromIdx >= reorderDraft.length ||
+      toIdx >= reorderDraft.length ||
+      fromIdx === toIdx
+    ) {
+      return;
+    }
+    setReorderDraft((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(fromIdx, 1);
+      if (!moved) return prev;
+      next.splice(toIdx, 0, moved);
+      return next;
+    });
+  };
+
+  const handleSaveReorder = async () => {
+    if (!hasReorderChanges) {
+      cancelReorderMode();
+      return;
+    }
+    setIsSavingReorder(true);
+    try {
+      // Place the reordered subset back into the exact slots those FAQs occupied
+      // in the full list so other categories stay in place.
+      const draftIds = new Set(reorderDraft.map((f) => f.id));
+      let draftCursor = 0;
+      const merged = faqs.map((item) => {
+        if (!draftIds.has(item.id)) return item;
+        const replacement = reorderDraft[draftCursor++];
+        return replacement || item;
+      });
+
+      const renumbered = merged.map((item, i) => ({
+        ...item,
+        sort_order: i + 1,
+      }));
+      const changed = renumbered.filter(
+        (item, i) => item.sort_order !== faqs[i]?.sort_order || item.id !== faqs[i]?.id,
+      );
+
+      setFaqs(renumbered);
+      const results = await Promise.all(
+        changed.map((item) =>
+          saveClientHubFaq({
+            data: { adminPassword, faq: item },
+          }),
+        ),
+      );
+      if (results.some((r) => !r.success)) {
+        toast.error("Some FAQs failed to save. Please try again.");
+      } else {
+        toast.success("FAQ order saved!");
+      }
+      await loadAll(adminPassword);
+      cancelReorderMode();
+    } finally {
+      setIsSavingReorder(false);
+    }
   };
 
   const handleDeleteFaq = async (faq: ClientHubFaqItem) => {
@@ -533,8 +666,9 @@ function ClientHubResourcesAdminPage() {
                 <select
                   id="faq-cat-filter"
                   value={faqCategoryFilter}
+                  disabled={isReorderMode}
                   onChange={(e) => setFaqCategoryFilter(e.target.value)}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   <option value="All">All Categories ({faqs.length})</option>
                   {categoryStats.map(([cat, count]) => (
@@ -545,28 +679,66 @@ function ClientHubResourcesAdminPage() {
                 </select>
               </div>
 
-              <Button
-                onClick={() =>
-                  setEditingFaq({
-                    id: `faq-${Date.now()}`,
-                    sort_order: faqs.length + 1,
-                    category:
-                      faqCategoryFilter !== "All"
-                        ? faqCategoryFilter
-                        : categoryStats[0]?.[0] || "01 / Getting started & access",
-                    question: "",
-                    summary: "",
-                    video_url: "",
-                    duration_label: "",
-                    is_quick_answer: false,
-                    enabled: true,
-                  })
-                }
-                className="bg-[#375896] hover:bg-[#2c477a]"
-              >
-                <Plus className="size-4 mr-1.5" />
-                Add FAQ
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {!isReorderMode ? (
+                  <>
+                    <Button
+                      variant="outline"
+                      onClick={enterReorderMode}
+                      disabled={filteredFaqs.length < 2}
+                      className="border-[#375896]/40 bg-white text-[#375896] hover:bg-[#375896]/10 hover:text-[#233b6c] hover:border-[#375896]"
+                    >
+                      <ArrowUpDown className="size-4 mr-1.5" />
+                      Reorder FAQs
+                    </Button>
+                    <Button
+                      onClick={() =>
+                        setEditingFaq({
+                          id: `faq-${Date.now()}`,
+                          sort_order: faqs.length + 1,
+                          category:
+                            faqCategoryFilter !== "All"
+                              ? faqCategoryFilter
+                              : categoryStats[0]?.[0] || "01 / Getting started & access",
+                          question: "",
+                          summary: "",
+                          video_url: "",
+                          duration_label: "",
+                          is_quick_answer: false,
+                          enabled: true,
+                        })
+                      }
+                      className="bg-[#375896] hover:bg-[#2c477a]"
+                    >
+                      <Plus className="size-4 mr-1.5" />
+                      Add FAQ
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      variant="outline"
+                      onClick={cancelReorderMode}
+                      disabled={isSavingReorder}
+                    >
+                      <X className="size-4 mr-1.5" />
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={handleSaveReorder}
+                      disabled={isSavingReorder || !hasReorderChanges}
+                      className="bg-[#375896] hover:bg-[#2c477a]"
+                    >
+                      {isSavingReorder ? (
+                        <Loader2 className="size-4 mr-1.5 animate-spin" />
+                      ) : (
+                        <Save className="size-4 mr-1.5" />
+                      )}
+                      Save Order
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
 
             {editingFaq && (
@@ -624,7 +796,7 @@ function ClientHubResourcesAdminPage() {
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <Label>Linked Video Tutorial URL (optional — YouTube, Vimeo, Loom, MP4)</Label>
+                    <Label>Linked Video Tutorial URL (optional — YouTube, Vimeo, Loom, Google Drive, MP4)</Label>
                     <Input
                       placeholder="https://..."
                       value={editingFaq.video_url}
@@ -668,8 +840,154 @@ function ClientHubResourcesAdminPage() {
               </div>
             )}
 
+            {isReorderMode ? (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#375896]/30 bg-blue-50/70 px-4 py-3 text-xs sm:text-sm text-slate-700">
+                  <div>
+                    <strong className="text-[#1f3b73]">
+                      Reorder Mode ({faqCategoryFilter === "All" ? "All Categories" : faqCategoryFilter}):
+                    </strong>{" "}
+                    Drag rows by the grip handle, type a position number, or use the quick-move buttons, then click <strong>Save Order</strong>.
+                  </div>
+                  {hasReorderChanges && (
+                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                      Unsaved changes
+                    </span>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  {reorderDraft.map((faq, idx) => {
+                    const isDragging = draggedFaqId === faq.id;
+                    const isDragOver = dragOverFaqId === faq.id && draggedFaqId !== faq.id;
+                    return (
+                      <div
+                        key={faq.id}
+                        draggable={!isSavingReorder}
+                        onDragStart={(e) => {
+                          setDraggedFaqId(faq.id);
+                          e.dataTransfer.effectAllowed = "move";
+                          e.dataTransfer.setData("text/plain", String(idx));
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = "move";
+                          if (dragOverFaqId !== faq.id) setDragOverFaqId(faq.id);
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverFaqId === faq.id) setDragOverFaqId(null);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const fromIdx = reorderDraft.findIndex((f) => f.id === draggedFaqId);
+                          if (fromIdx >= 0 && fromIdx !== idx) {
+                            moveDraftItem(fromIdx, idx);
+                          }
+                          setDraggedFaqId(null);
+                          setDragOverFaqId(null);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedFaqId(null);
+                          setDragOverFaqId(null);
+                        }}
+                        className={cn(
+                          "rounded-xl border bg-white px-3 py-2.5 shadow-2xs flex items-center gap-3 transition-all cursor-grab active:cursor-grabbing",
+                          isDragging && "opacity-40 border-dashed border-[#375896]",
+                          isDragOver && "border-[#375896] ring-2 ring-[#375896]/20 bg-blue-50/40",
+                          !isDragging && !isDragOver && "border-slate-200 hover:border-slate-300",
+                        )}
+                      >
+                        <GripVertical className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
+
+                        <input
+                          type="number"
+                          min={1}
+                          max={reorderDraft.length}
+                          aria-label={`Position for ${faq.question}`}
+                          title="Enter position number and press Enter"
+                          value={idx + 1}
+                          disabled={isSavingReorder}
+                          onChange={(e) => {
+                            const val = parseInt(e.target.value, 10);
+                            if (!Number.isNaN(val) && val >= 1 && val <= reorderDraft.length) {
+                              moveDraftItem(idx, val - 1);
+                            }
+                          }}
+                          className="w-12 shrink-0 rounded-md border border-slate-300 bg-slate-50 px-1.5 py-1 text-center text-xs font-bold text-slate-800 focus:border-[#375896] focus:bg-white focus:outline-none"
+                        />
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-full bg-[#375896]/10 px-2 py-0.5 text-[10px] font-bold text-[#375896]">
+                              {faq.category}
+                            </span>
+                            {faq.is_quick_answer && (
+                              <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                                <Zap className="size-2.5" />
+                                Quick
+                              </span>
+                            )}
+                            {!faq.enabled && (
+                              <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
+                                Hidden
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 truncate text-sm font-semibold text-slate-900">
+                            {faq.question}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => moveDraftItem(idx, 0)}
+                            disabled={idx === 0 || isSavingReorder}
+                            className="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed"
+                            title="Move to top"
+                            aria-label="Move to top"
+                          >
+                            <ChevronsUp className="size-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveDraftItem(idx, idx - 1)}
+                            disabled={idx === 0 || isSavingReorder}
+                            className="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed"
+                            title="Move up"
+                            aria-label="Move up"
+                          >
+                            <ChevronUp className="size-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveDraftItem(idx, idx + 1)}
+                            disabled={idx === reorderDraft.length - 1 || isSavingReorder}
+                            className="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed"
+                            title="Move down"
+                            aria-label="Move down"
+                          >
+                            <ChevronDown className="size-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveDraftItem(idx, reorderDraft.length - 1)}
+                            disabled={idx === reorderDraft.length - 1 || isSavingReorder}
+                            className="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed"
+                            title="Move to bottom"
+                            aria-label="Move to bottom"
+                          >
+                            <ChevronsDown className="size-4" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
             <div className="space-y-2.5">
-              {filteredFaqs.map((faq) => (
+              {filteredFaqs.map((faq, idx) => (
                 <div
                   key={faq.id}
                   className={cn(
@@ -709,16 +1027,20 @@ function ClientHubResourcesAdminPage() {
                     <button
                       type="button"
                       onClick={() => handleMoveFaq(faq, -1)}
-                      className="rounded p-1.5 text-slate-500 hover:bg-slate-100"
+                      disabled={idx === 0 || isReorderingFaq}
+                      className="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed"
                       aria-label="Move up"
+                      title="Move question up"
                     >
                       <ChevronUp className="size-4" />
                     </button>
                     <button
                       type="button"
                       onClick={() => handleMoveFaq(faq, 1)}
-                      className="rounded p-1.5 text-slate-500 hover:bg-slate-100"
+                      disabled={idx === filteredFaqs.length - 1 || isReorderingFaq}
+                      className="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed"
                       aria-label="Move down"
+                      title="Move question down"
                     >
                       <ChevronDown className="size-4" />
                     </button>
@@ -755,6 +1077,7 @@ function ClientHubResourcesAdminPage() {
                 </div>
               ))}
             </div>
+            )}
           </div>
         )}
 
@@ -879,7 +1202,7 @@ function ClientHubResourcesAdminPage() {
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <Label>Video URL (YouTube, Vimeo, Loom, or MP4)</Label>
+                    <Label>Video URL (YouTube, Vimeo, Loom, Google Drive, or MP4)</Label>
                     <Input
                       placeholder="https://..."
                       value={editingVideo.video_url}
